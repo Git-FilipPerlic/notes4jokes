@@ -1,0 +1,150 @@
+import 'dart:math';
+
+/// A highlighted keyword inside a joke's text (character offsets).
+class KeywordRange {
+  final int start;
+  final int end;
+  const KeywordRange(this.start, this.end);
+
+  Map<String, dynamic> toJson() => {'s': start, 'e': end};
+  factory KeywordRange.fromJson(Map<String, dynamic> j) =>
+      KeywordRange(j['s'] as int, j['e'] as int);
+}
+
+enum JokeStatus { rough, tested, ready }
+
+class Tag {
+  final String id;
+  String name;
+  Tag({required this.id, required this.name});
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name};
+  factory Tag.fromJson(Map<String, dynamic> j) =>
+      Tag(id: j['id'] as String, name: j['name'] as String);
+}
+
+/// A theme folder, e.g. "Social", "Personal". Unlike tags (many per joke),
+/// a joke lives in at most one category.
+class JokeCategory {
+  final String id;
+  String name;
+  JokeCategory({required this.id, required this.name});
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name};
+  factory JokeCategory.fromJson(Map<String, dynamic> j) =>
+      JokeCategory(id: j['id'] as String, name: j['name'] as String);
+}
+
+class Joke {
+  final String id;
+  String text;
+  List<KeywordRange> keywords;
+  Set<String> tagIds;
+  String? categoryId;
+  int rating; // 0..5
+  JokeStatus status;
+  DateTime updated;
+
+  Joke({
+    required this.id,
+    this.text = '',
+    List<KeywordRange>? keywords,
+    Set<String>? tagIds,
+    this.categoryId,
+    this.rating = 0,
+    this.status = JokeStatus.rough,
+    DateTime? updated,
+  })  : keywords = keywords ?? [],
+        tagIds = tagIds ?? {},
+        updated = updated ?? DateTime.now();
+
+  int get wordCount {
+    final t = text.trim();
+    return t.isEmpty ? 0 : t.split(RegExp(r'\s+')).length;
+  }
+
+  /// Estimated telling time. ~140 words/min is about 2.3 words/second.
+  /// Later this can be replaced by real timings from recorded sets.
+  int get estSeconds => max(5, (wordCount / 2.3).round());
+
+  /// Keyword ranges that are still valid for the current text, sorted.
+  List<KeywordRange> get validKeywords {
+    final list = keywords
+        .where((k) => k.start >= 0 && k.end <= text.length && k.start < k.end)
+        .toList()
+      ..sort((a, b) => a.start.compareTo(b.start));
+    return list;
+  }
+
+  String keywordText(KeywordRange r) => text.substring(r.start, r.end);
+
+  /// The full sentence that contains the keyword (for tap-to-expand on stage).
+  String sentenceOf(KeywordRange r) {
+    for (final m in RegExp(r'[^.!?\n]+[.!?]*').allMatches(text)) {
+      if (r.start >= m.start && r.start < m.end) {
+        return m.group(0)!.trim();
+      }
+    }
+    return text.trim();
+  }
+
+  /// Fallback cue when no keywords were marked: the first few words.
+  String get fallbackCue {
+    final words = text.trim().split(RegExp(r'\s+'));
+    return words.take(5).join(' ') + (words.length > 5 ? '…' : '');
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'text': text,
+        'kw': keywords.map((k) => k.toJson()).toList(),
+        'tags': tagIds.toList(),
+        'category': categoryId,
+        'rating': rating,
+        'status': status.index,
+        'updated': updated.toIso8601String(),
+      };
+
+  factory Joke.fromJson(Map<String, dynamic> j) => Joke(
+        id: j['id'] as String,
+        text: (j['text'] as String?) ?? '',
+        keywords: ((j['kw'] as List?) ?? [])
+            .map((e) => KeywordRange.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+        tagIds: ((j['tags'] as List?) ?? []).map((e) => e as String).toSet(),
+        categoryId: j['category'] as String?,
+        rating: (j['rating'] as int?) ?? 0,
+        status: JokeStatus.values[(j['status'] as int?) ?? 0],
+        updated: DateTime.tryParse((j['updated'] as String?) ?? '') ??
+            DateTime.now(),
+      );
+}
+
+/// A show works like a playlist: a joke can be in several shows.
+class Show {
+  final String id;
+  String name;
+  int targetMinutes;
+  List<String> jokeIds;
+
+  Show({
+    required this.id,
+    required this.name,
+    this.targetMinutes = 60,
+    List<String>? jokeIds,
+  }) : jokeIds = jokeIds ?? [];
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'target': targetMinutes,
+        'jokes': jokeIds,
+      };
+
+  factory Show.fromJson(Map<String, dynamic> j) => Show(
+        id: j['id'] as String,
+        name: j['name'] as String,
+        targetMinutes: (j['target'] as int?) ?? 60,
+        jokeIds: ((j['jokes'] as List?) ?? []).map((e) => e as String).toList(),
+      );
+}
