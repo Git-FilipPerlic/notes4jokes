@@ -79,6 +79,8 @@ class L {
       'followAlong': 'Prati tekst',
       'smaller': 'Manja slova',
       'bigger': 'Veća slova',
+      'recordings': 'Snimci',
+      'record': 'Snimaj',
     },
     'en': {
       'jokes': 'Jokes',
@@ -143,6 +145,8 @@ class L {
       'followAlong': 'Follow along',
       'smaller': 'Smaller text',
       'bigger': 'Bigger text',
+      'recordings': 'Recordings',
+      'record': 'Record',
     },
     'ru': {
       'jokes': 'Шутки',
@@ -207,6 +211,8 @@ class L {
       'followAlong': 'Следовать за текстом',
       'smaller': 'Меньше текст',
       'bigger': 'Больше текст',
+      'recordings': 'Записи',
+      'record': 'Записать',
     },
   };
 }

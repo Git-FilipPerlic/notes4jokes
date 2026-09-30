@@ -26,15 +26,21 @@ flutter run
 - **Categories:** a theme-folder layer alongside tags — a joke sits in at most one category (e.g. "Social", "Personal"). Filter chips above the jokes list, long-press a chip to delete it. Separate from tags, which stay multi-select labels.
 - **Pomodoro:** writing timer (work / short break / long break, configurable durations and cycle count) reached from the timer icon in the app bar, plus an endless autosaving scratchpad underneath — "one notepad, always right where you left off."
 - **Follow-along:** teleprompter-style read-through of one joke's full text (not just keywords), auto-scrolling at roughly its estimated speaking pace, with adjustable font size and speed. Opened from the eye icon in the joke editor. Different from Stage mode, which is keyword-only cue cards across a whole show.
+- **Recorder:** record/play/delete short audio takes per joke, in a "Snimci" section at the bottom of the joke editor. Files saved to the app's own documents folder (`lib/widgets/recordings_panel.dart`, uses the `record` + `audioplayers` packages). Needs `RECORD_AUDIO` permission (already added to the Android manifest and iOS Info.plist). **Just implemented — not yet confirmed working on a real device**, see Status below.
 
 ## Not built yet (planned as separate modules)
 
-Recorder + laugh detection/waveform (needs new audio packages, mic permissions, and a working Android/iOS test target — deferred until the Android SDK is set up locally), writing reminders, EN/RU translator, text-to-voice, quotes.
+Laugh detection/waveform (builds on top of Recorder above), writing reminders, EN/RU translator, text-to-voice, quotes.
 
 ## Backlog (decided, not started)
 
 - **Thesaurus/synonyms:** skipped for now (no data source decided). Revisit later — options considered were an offline hand-built word list vs. an online API (e.g. Datamuse, English-only).
-- **Live section:** a planned home for Recorder + stored audio recordings + a joke preview area (which is where Follow-along would move to). Waiting on the Recorder work above.
+- **Live section:** a planned home screen tab bundling Recorder + stored audio recordings + a joke preview area (Follow-along would move there). Not started — Recorder currently lives inside the joke editor instead.
+- **Categories:** ideas mentioned wanting subfolders by theme (e.g. "Social", "Personal") — implemented as the Categories feature above. If a *nested* folder hierarchy (folders within folders) turns out to be wanted instead of the current flat single-select layer, that's a bigger follow-up.
+
+## Status / where things stand
+
+See `CLAUDE.md` for the full working log (environment gotchas, decisions, and what to pick up next) — it's read automatically by Claude Code when this project is opened, on any machine.
 
 ## Layout
 

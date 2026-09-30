@@ -5,6 +5,7 @@ import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../widgets/keyword_controller.dart';
 import '../widgets/lined_paper.dart';
+import '../widgets/recordings_panel.dart';
 import 'follow_along_screen.dart';
 
 class JokeEditorScreen extends StatefulWidget {
@@ -34,6 +35,7 @@ class _JokeEditorScreenState extends State<JokeEditorScreen> {
             categoryId: j.categoryId,
             rating: j.rating,
             status: j.status,
+            recordings: [...j.recordings],
           );
     _text = KeywordController(text: _joke.text)..ranges = [..._joke.keywords];
   }
@@ -272,6 +274,14 @@ class _JokeEditorScreenState extends State<JokeEditorScreen> {
                 ),
                 IconButton(icon: const Icon(Icons.add), onPressed: _addTag),
               ],
+            ),
+            const Divider(height: 32),
+            Text(L.t('recordings'),
+                style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 8),
+            RecordingsPanel(
+              recordings: _joke.recordings,
+              onChanged: (list) => setState(() => _joke.recordings = list),
             ),
           ],
         ),

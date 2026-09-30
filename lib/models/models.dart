@@ -23,6 +23,36 @@ class Tag {
       Tag(id: j['id'] as String, name: j['name'] as String);
 }
 
+/// A recorded take of a joke: a local audio file plus when it was made.
+class Recording {
+  final String id;
+  final String path;
+  final DateTime created;
+  final int durationMs;
+
+  Recording({
+    required this.id,
+    required this.path,
+    required this.created,
+    this.durationMs = 0,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'path': path,
+        'created': created.toIso8601String(),
+        'duration': durationMs,
+      };
+
+  factory Recording.fromJson(Map<String, dynamic> j) => Recording(
+        id: j['id'] as String,
+        path: j['path'] as String,
+        created:
+            DateTime.tryParse((j['created'] as String?) ?? '') ?? DateTime.now(),
+        durationMs: (j['duration'] as int?) ?? 0,
+      );
+}
+
 /// A theme folder, e.g. "Social", "Personal". Unlike tags (many per joke),
 /// a joke lives in at most one category.
 class JokeCategory {
@@ -44,6 +74,7 @@ class Joke {
   int rating; // 0..5
   JokeStatus status;
   DateTime updated;
+  List<Recording> recordings;
 
   Joke({
     required this.id,
@@ -54,9 +85,11 @@ class Joke {
     this.rating = 0,
     this.status = JokeStatus.rough,
     DateTime? updated,
+    List<Recording>? recordings,
   })  : keywords = keywords ?? [],
         tagIds = tagIds ?? {},
-        updated = updated ?? DateTime.now();
+        updated = updated ?? DateTime.now(),
+        recordings = recordings ?? [];
 
   int get wordCount {
     final t = text.trim();
@@ -103,6 +136,7 @@ class Joke {
         'rating': rating,
         'status': status.index,
         'updated': updated.toIso8601String(),
+        'recordings': recordings.map((r) => r.toJson()).toList(),
       };
 
   factory Joke.fromJson(Map<String, dynamic> j) => Joke(
@@ -114,6 +148,9 @@ class Joke {
         tagIds: ((j['tags'] as List?) ?? []).map((e) => e as String).toSet(),
         categoryId: j['category'] as String?,
         rating: (j['rating'] as int?) ?? 0,
+        recordings: ((j['recordings'] as List?) ?? [])
+            .map((e) => Recording.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
         status: JokeStatus.values[(j['status'] as int?) ?? 0],
         updated: DateTime.tryParse((j['updated'] as String?) ?? '') ??
             DateTime.now(),
