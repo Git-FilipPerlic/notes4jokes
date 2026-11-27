@@ -1,0 +1,46 @@
+name: Build unsigned iOS IPA
+
+# Pokreće se ručno: Actions > Build unsigned iOS IPA > Run workflow
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.2 # ista verzija kao na razvojnom računaru
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build (no code signing)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package IPA
+        run: |
+          APP=build/ios/iphoneos/Runner.app
+          test -d "$APP" || { echo "Runner.app not found"; exit 1; }
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry app.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v7
+        with:
+          path: app.ipa
+          archive: false # preuzima se direktno app.ipa, bez dodatnog zipa
+          if-no-files-found: error
+          retention-days: 30

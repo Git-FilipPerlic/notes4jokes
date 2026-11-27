@@ -1,12 +1,17 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../data/store.dart';
 import '../l10n/strings.dart';
 import '../models/models.dart';
+import '../services/backup.dart';
 import '../services/export.dart';
 import '../services/text_tools.dart';
 import '../widgets/category_sheet.dart';
+import '../widgets/import_dialog.dart';
 import '../widgets/ios.dart';
 import '../widgets/month_calendar.dart';
 import 'freewrite_screen.dart';
@@ -44,6 +49,35 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(L.t('exportFailed'))));
+    }
+  }
+
+  void _say(String message) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(message)));
+
+  /// Picks an exported file, reads all of it, and only then asks what to do.
+  Future<void> _import() async {
+    try {
+      final file = await FilePicker.pickFile(
+          type: FileType.custom, allowedExtensions: ['txt']);
+      if (file == null) return;
+      final backup = parseBackup(utf8.decode(await file.readAsBytes()));
+      if (!mounted) return;
+      final mode = await askImportMode(context, backup, store.jokes.length);
+      if (mode == null) return;
+      if (mode == ImportMode.merge) {
+        final result = await store.mergeBackup(backup);
+        if (!mounted) return;
+        _say(L.t('merged', {'a': '${result.added}', 'b': '${result.skipped}'}));
+      } else {
+        await store.replaceWithBackup(backup);
+        if (!mounted) return;
+        _say(L.t('replaced', {'a': '${backup.jokes.length}'}));
+      }
+    } on FormatException {
+      if (mounted) _say(L.t('importBadFile'));
+    } catch (_) {
+      if (mounted) _say(L.t('importFailed'));
     }
   }
 
@@ -164,6 +198,7 @@ class _HomeScreenState extends State<HomeScreen> {
               _menuItem(CupertinoIcons.calendar, 'calendar',
                   () => _open(const ShowsScreen())),
               _menuItem(CupertinoIcons.share, 'export', _export),
+              _menuItem(CupertinoIcons.arrow_down_doc, 'import', _import),
               _menuItem(CupertinoIcons.gear, 'settings',
                   () => _open(const SettingsScreen())),
             ],

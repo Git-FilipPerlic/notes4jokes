@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -7,18 +8,20 @@ import 'package:flutter/material.dart';
 import '../data/store.dart';
 import '../l10n/strings.dart';
 import '../models/models.dart';
+import '../services/phone_calendar.dart';
 import '../services/pomodoro.dart';
 import '../services/text_tools.dart';
 import '../theme.dart';
 import '../widgets/category_sheet.dart';
 import '../widgets/ios.dart';
 import '../widgets/keyword_controller.dart';
+import '../widgets/month_calendar.dart';
 import '../widgets/tag_sheet.dart';
 import 'follow_along_screen.dart';
 import 'freewrite_screen.dart';
 import 'joke_details_screen.dart';
 
-enum _Action { followAlong, delete }
+enum _Action { followAlong, toCalendar, delete }
 
 /// A plain page to write on, with the joke's tags along the bottom. Saves by
 /// itself. Select a word to mark it as a keyword from the selection menu.
@@ -102,6 +105,38 @@ class _JokeEditorScreenState extends State<JokeEditorScreen>
     _scheduleSave();
   }
 
+  /// Saves the joke, asks for the day, then hands it to the phone's calendar.
+  Future<void> _addToCalendar() async {
+    if (_text.text.trim().isEmpty) return;
+    _save();
+    FocusScope.of(context).unfocus();
+    final day = await showModalBottomSheet<DateTime>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: MonthCalendar(
+            selected: DateTime.now(),
+            onSelected: (d) => Navigator.pop(ctx, d),
+          ),
+        ),
+      ),
+    );
+    if (day == null || !mounted) return;
+    var failed = false;
+    try {
+      final added = await addToPhoneCalendar(_text.text, day);
+      // On iOS false only means the window was closed without saving.
+      failed = !added && !Platform.isIOS;
+    } catch (_) {
+      failed = true;
+    }
+    if (!failed || !mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(L.t('calendarFailed'))));
+  }
+
   Future<void> _push(Widget screen) async {
     _save();
     FocusScope.of(context).unfocus();
@@ -116,6 +151,8 @@ class _JokeEditorScreenState extends State<JokeEditorScreen>
             data: AppTheme.dark,
             child:
                 FollowAlongScreen(joke: Joke(id: _joke.id, text: _text.text))));
+      case _Action.toCalendar:
+        await _addToCalendar();
       case _Action.delete:
         if (!await confirmDelete(context, L.t('deleteJokeQ'))) return;
         if (!mounted) return;
@@ -157,6 +194,8 @@ class _JokeEditorScreenState extends State<JokeEditorScreen>
                 PopupMenuItem(
                     value: _Action.followAlong,
                     child: Text(L.t('followAlong'))),
+                PopupMenuItem(
+                    value: _Action.toCalendar, child: Text(L.t('toCalendar'))),
                 PopupMenuItem(
                     value: _Action.delete,
                     child: Text(L.t('delete'),

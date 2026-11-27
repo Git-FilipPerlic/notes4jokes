@@ -6,7 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/strings.dart';
 import '../models/models.dart';
+import '../services/backup.dart';
 import '../services/tag_similarity.dart';
+import '../widgets/month_calendar.dart' show dayOf;
 
 /// Single app-wide store. Plain ChangeNotifier + JSON in shared_preferences,
 /// so the prototype needs no code generation. Swap for drift/isar later
@@ -374,6 +376,122 @@ class AppStore extends ChangeNotifier {
   void deleteShow(String id) {
     shows.removeWhere((s) => s.id == id);
     _changed();
+  }
+
+  // ---- import ----
+  /// Adds what [backup] holds to what is already here. A joke with the same
+  /// text as an existing one is skipped. Nothing existing is changed, except
+  /// that an event found in both gets the missing jokes added to its set list,
+  /// and a different freewrite page is appended to the current one.
+  Future<({int added, int skipped})> mergeBackup(Backup backup) async {
+    // Ids used in the file -> ids used here.
+    final tagIds = <String, String>{};
+    for (final t in backup.tags) {
+      var mine = tagByName(t.name);
+      if (mine == null) {
+        mine = Tag(id: tagById(t.id) == null ? t.id : newId(), name: t.name);
+        tags.add(mine);
+      }
+      tagIds[t.id] = mine.id;
+    }
+
+    final categoryIds = <String, String>{};
+    for (final c in backup.categories) {
+      var mine = c.isPreset
+          ? categoryById(c.id)
+          : categories
+              .where((m) =>
+                  categoryLabel(m).toLowerCase() == c.name.trim().toLowerCase())
+              .firstOrNull;
+      if (mine == null) {
+        mine = JokeCategory(
+            id: categoryById(c.id) == null ? c.id : newId(), name: c.name);
+        categories.add(mine);
+      }
+      categoryIds[c.id] = mine.id;
+    }
+
+    String key(Joke j) => j.text.replaceAll('\r\n', '\n').trim();
+    // Only what was here before counts, so equal jokes inside the file stay.
+    final existing = {for (final j in jokes) key(j): j.id};
+    final jokeIds = <String, String>{};
+    var added = 0;
+    var skipped = 0;
+    for (final j in backup.jokes) {
+      final same = existing[key(j)];
+      if (same != null) {
+        jokeIds[j.id] = same;
+        skipped++;
+        continue;
+      }
+      // The same id with other text means it was edited since: keep both.
+      final id = jokeById(j.id) == null ? j.id : newId();
+      jokeIds[j.id] = id;
+      jokes.add(Joke.fromJson({
+        ...j.toJson(),
+        'id': id,
+        'tags': [for (final t in j.tagIds) tagIds[t] ?? t],
+        'category': categoryIds[j.categoryId] ?? j.categoryId,
+      }));
+      added++;
+    }
+
+    bool sameTime(DateTime? a, DateTime? b) => a == null || b == null
+        ? a == b
+        : dayOf(a) == dayOf(b) && a.hour == b.hour && a.minute == b.minute;
+    for (final s in backup.shows) {
+      final set = [for (final id in s.jokeIds) jokeIds[id] ?? id];
+      final mine = shows
+          .where((m) => m.name == s.name && sameTime(m.date, s.date))
+          .firstOrNull;
+      if (mine != null) {
+        mine.jokeIds
+            .addAll(set.where((id) => !mine.jokeIds.contains(id)).toList());
+        continue;
+      }
+      shows.add(Show.fromJson({
+        ...s.toJson(),
+        'id': shows.any((m) => m.id == s.id) ? newId() : s.id,
+        'jokes': set,
+      }));
+    }
+
+    final page = backup.page.trim();
+    final current = _scratchpad.trim();
+    if (current.isEmpty || page.contains(current)) {
+      if (page.isNotEmpty) _scratchpad = backup.page;
+    } else if (!current.contains(page)) {
+      _scratchpad = '${_scratchpad.trimRight()}\n\n${backup.page}';
+    }
+
+    await _saveImport();
+    return (added: added, skipped: skipped);
+  }
+
+  /// Puts what [backup] holds in place of the jokes, tags, categories and
+  /// events. Settings stay. An empty page in the file leaves the current one,
+  /// because the app never clears it.
+  Future<void> replaceWithBackup(Backup backup) async {
+    jokes
+      ..clear()
+      ..addAll(backup.jokes);
+    tags
+      ..clear()
+      ..addAll(backup.tags);
+    categories.removeWhere((c) => !c.isPreset);
+    categories.addAll(backup.categories.where((c) => !c.isPreset));
+    shows
+      ..clear()
+      ..addAll(backup.shows);
+    if (backup.page.trim().isNotEmpty) _scratchpad = backup.page;
+    await _saveImport();
+  }
+
+  Future<void> _saveImport() async {
+    notifyListeners();
+    await _save();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_scratchKey, jsonEncode(_scratchpad));
   }
 
   /// Jokes of a show in running order (skips jokes that were deleted).

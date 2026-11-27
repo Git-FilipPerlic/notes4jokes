@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart'
     show CheckboxListTile, FilledButton, Scrollable;
 import 'package:flutter/material.dart' show BackButton;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -190,6 +191,38 @@ void main() {
 
     expect(store.shows.firstWhere((s) => s.id == 'ev').jokeIds, ['pick']);
     expect(find.byType(CheckboxListTile), findsNothing);
+  });
+
+  testWidgets('A joke goes to the phone calendar on the picked day',
+      (tester) async {
+    const channel = MethodChannel('add_2_calendar');
+    final sent = <Map<Object?, Object?>>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+        (call) async {
+      sent.add(call.arguments as Map<Object?, Object?>);
+      return true;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(const Notes4JokesApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(CupertinoIcons.square_pencil));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), 'Avion\ni kafa');
+
+    await tester.tap(find.byIcon(CupertinoIcons.ellipsis_circle));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(L.t('toCalendar')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('15'));
+    await tester.pumpAndSettle();
+
+    final now = DateTime.now();
+    expect(sent.single['title'], 'Avion');
+    expect(sent.single['desc'], 'Avion\ni kafa');
+    expect(sent.single['startDate'],
+        DateTime(now.year, now.month, 15, 20).millisecondsSinceEpoch);
+    expect(store.jokes.any((j) => j.text == 'Avion\ni kafa'), isTrue);
   });
 
   testWidgets('A new joke saves itself on the way back', (tester) async {

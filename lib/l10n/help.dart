@@ -34,13 +34,14 @@ const _help = <String, List<HelpSection>>{
       'Dole u šali biraš kategoriju (samo jedna) i tagove sa # (koliko hoćeš).',
       'Selektuj reč pa izaberi „Ključna reč“ ili „U kategoriju“.',
       'Ikonica „i“: ocena i status. Meni „…“: prati tekst i brisanje.',
+      '„Dodaj u kalendar telefona“ u istom meniju: izaberi dan, pa potvrdi događaj. Kasnije izmene šale ga ne menjaju.',
       'Didaskalije kucaš u zagradama, npr. [osmeh] ili [pauza].',
       'Dug pritisak na šalu u listi je briše, uz potvrdu.',
     ]),
     HelpSection('Početni ekran', [
       'Pretraga nalazi tekst, tagove i kategorije.',
       'Ispod pretrage filtriraš po kategoriji i tagu.',
-      'Meni „…“: Kalendar, Izvezi, Podešavanja.',
+      'Meni „…“: Kalendar, Izvezi, Uvezi beleške, Podešavanja.',
     ]),
     HelpSection('Kalendar i scena', [
       'Izaberi dan i dodirni „+“. Upiši naziv, mesto i vreme.',
@@ -50,6 +51,7 @@ const _help = <String, List<HelpSection>>{
     ]),
     HelpSection('Izvoz i podešavanja', [
       '„Izvezi“ šalje sve kao tekstualni fajl na mejl, Drive i slično.',
+      '„Uvezi beleške“ vraća izvezeni fajl. Biraš „Spoji“ (preskače duplikate) ili „Zameni sve“.',
       'Podešavanja: izgled, jezik, tvoje kategorije i spajanje sličnih tagova.',
     ]),
   ],
@@ -75,13 +77,14 @@ const _help = <String, List<HelpSection>>{
       'At the bottom pick a category (one) and # tags (any number).',
       'Select a word, then "Keyword" or "To category".',
       '"i" icon: rating and status. "…" menu: follow along and delete.',
+      '"Add to phone calendar" in the same menu: pick a day, then confirm the event. Later edits to the joke do not change it.',
       'Type stage directions in brackets, e.g. [smiles].',
       'Long press a joke in the list to delete it, after confirming.',
     ]),
     HelpSection('Home screen', [
       'Search finds text, tags and categories.',
       'Below it, filter by category and tag.',
-      'The "…" menu: Calendar, Export, Settings.',
+      'The "…" menu: Calendar, Export, Import notes, Settings.',
     ]),
     HelpSection('Calendar and stage', [
       'Pick a day and tap "+". Enter name, venue and time.',
@@ -91,6 +94,7 @@ const _help = <String, List<HelpSection>>{
     ]),
     HelpSection('Export and settings', [
       '"Export" sends everything as a text file to mail, Drive and so on.',
+      '"Import notes" brings an exported file back. Choose "Merge" (skips duplicates) or "Replace all".',
       'Settings: appearance, language, your categories, merging similar tags.',
     ]),
   ],
@@ -116,13 +120,14 @@ const _help = <String, List<HelpSection>>{
       'Внизу выбери категорию (одну) и теги с # (сколько угодно).',
       'Выдели слово и нажми «Ключевое слово» или «В категорию».',
       'Значок «i»: оценка и статус. Меню «…»: следовать за текстом и удалить.',
+      '«В календарь телефона» в том же меню: выбери день и подтверди событие. Дальнейшие правки шутки его не меняют.',
       'Ремарки пиши в скобках, например [пауза].',
       'Долгое нажатие на шутку в списке удаляет её после подтверждения.',
     ]),
     HelpSection('Главный экран', [
       'Поиск находит текст, теги и категории.',
       'Под ним фильтр по категории и тегу.',
-      'Меню «…»: календарь, экспорт, настройки.',
+      'Меню «…»: календарь, экспорт, импорт заметок, настройки.',
     ]),
     HelpSection('Календарь и сцена', [
       'Выбери день и нажми «+». Укажи название, место и время.',
@@ -132,6 +137,7 @@ const _help = <String, List<HelpSection>>{
     ]),
     HelpSection('Экспорт и настройки', [
       '«Экспорт» отправляет всё текстовым файлом на почту, Drive и так далее.',
+      '«Импорт заметок» возвращает экспортированный файл: «Объединить» (без дубликатов) или «Заменить всё».',
       'Настройки: оформление, язык, свои категории, объединение похожих тегов.',
     ]),
   ],
@@ -157,13 +163,14 @@ const _help = <String, List<HelpSection>>{
       'في الأسفل تختار تصنيفًا (واحدًا فقط) ووسومًا بعلامة # (بأي عدد).',
       'حدّد كلمة ثم اختر «كلمة مفتاحية» أو «إلى تصنيف».',
       'أيقونة «i»: التقييم والحالة. قائمة «…»: تتبّع النص والحذف.',
+      '«إضافة إلى تقويم الهاتف» في القائمة نفسها: اختر يومًا ثم أكّد الحدث. التعديلات اللاحقة على النكتة لا تغيّره.',
       'اكتب إرشادات الأداء بين قوسين مربعين، مثل [ابتسامة] أو [وقفة].',
       'اضغط مطوّلًا على نكتة في القائمة لحذفها بعد التأكيد.',
     ]),
     HelpSection('الشاشة الرئيسية', [
       'البحث يجد النصوص والوسوم والتصنيفات.',
       'تحت البحث يمكنك التصفية حسب التصنيف والوسم.',
-      'قائمة «…»: التقويم، تصدير، الإعدادات.',
+      'قائمة «…»: التقويم، تصدير، استيراد الملاحظات، الإعدادات.',
     ]),
     HelpSection('التقويم والمسرح', [
       'اختر يومًا والمس «+». أدخل الاسم والمكان والوقت.',
@@ -173,6 +180,7 @@ const _help = <String, List<HelpSection>>{
     ]),
     HelpSection('التصدير والإعدادات', [
       '«تصدير» يرسل كل شيء كملف نصي إلى البريد أو Drive وما شابه.',
+      '«استيراد الملاحظات» يعيد ملفًا مُصدَّرًا: «دمج» (دون تكرار) أو «استبدال الكل».',
       'الإعدادات: المظهر، اللغة، تصنيفاتك، ودمج الوسوم المتشابهة.',
     ]),
   ],

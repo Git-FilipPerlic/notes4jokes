@@ -26,6 +26,12 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Kalendar se koristi da bi se dodao događaj iz tvoje beleške. / The calendar is used to add an event from your note.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Kalendar se koristi da bi se dodao događaj iz tvoje beleške. / The calendar is used to add an event from your note.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Prozor za novi događaj može da koristi kontakte za predlog mesta. / The new event window may use contacts to suggest places.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

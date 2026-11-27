@@ -17,6 +17,11 @@ don't build large unrequested features either.
   its "..."; keyword marking is in the text selection menu. Category UI was
   removed (data and store API kept, search still matches category names). The
   lined-paper look was removed. Awaiting the user's feedback from the phone.
+- **Phone calendar** (joke editor "..." menu, `services/phone_calendar.dart`,
+  `add_2_calendar`): opens the system event window; one-way, no sync, no link
+  stored. Not yet tried on a device.
+- **iOS** builds unsigned through `.github/workflows/build-ios.yml` (manual
+  run), installed with Sideloadly.
 - Home title is "notes4jokes". The "Shows" list became a **calendar of
   events** (`shows_screen.dart`, `widgets/month_calendar.dart`): `Show.date`
   was added, and each event still holds its set list for Stage mode.
@@ -36,8 +41,12 @@ don't build large unrequested features either.
   timer button is used); the work period counts from that moment. The freewrite
   text has its own prefs key and must never be cleared by app code.
 - **Export** (home "..." menu, `services/export.dart`): one readable .txt of
-  the freewrite page, jokes and calendar via the share sheet. There is no
-  import.
+  the freewrite page, jokes and calendar via the share sheet, plus a data line
+  after `backupMarker`.
+- **Import** (home "..." menu, `services/backup.dart`, `file_picker`): Merge or
+  Replace. Reads the data line; older exports are parsed from the readable text,
+  so changing that layout or the translated headings breaks reading them. No
+  extra iOS plist keys needed (the picker hands over a copy).
 - Logo and launcher icon come from the user's art in `image/` (low
   resolution); generated copies are in `assets/images/` and the Android/iOS
   icon folders. In-app guide: `l10n/help.dart` (Settings > "*"), keep it in

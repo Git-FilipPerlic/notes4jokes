@@ -5,9 +5,11 @@ import 'package:share_plus/share_plus.dart';
 import '../data/store.dart';
 import '../l10n/strings.dart';
 import '../widgets/month_calendar.dart';
+import 'backup.dart';
 
 /// Everything written in the app as one readable text: the freewrite page,
-/// the jokes and the calendar.
+/// the jokes and the calendar. A line of data at the end lets the app import it
+/// back exactly.
 String buildExport(AppStore store, DateTime now) {
   final out = StringBuffer()
     ..writeln('notes4jokes — ${formatDate(now)} ${formatTime(now)}')
@@ -64,6 +66,10 @@ String buildExport(AppStore store, DateTime now) {
       }
     }
   }
+  out
+    ..writeln()
+    ..writeln(backupMarker)
+    ..writeln(backupData(store));
   return out.toString();
 }
 
