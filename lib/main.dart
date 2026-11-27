@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'data/store.dart';
+import 'l10n/strings.dart';
 import 'screens/home_screen.dart';
 import 'theme.dart';
 
@@ -23,6 +25,11 @@ class Notes4JokesApp extends StatelessWidget {
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: store.themeMode,
+        // Sets right-to-left layout for Arabic and translates the
+        // built-in menus (copy, paste, time picker).
+        locale: L.localeOf(store.lang),
+        supportedLocales: [for (final l in L.languages.keys) L.localeOf(l)],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: const HomeScreen(),
       ),
     );

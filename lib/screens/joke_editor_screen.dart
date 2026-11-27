@@ -8,6 +8,7 @@ import '../data/store.dart';
 import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../services/pomodoro.dart';
+import '../services/text_tools.dart';
 import '../theme.dart';
 import '../widgets/category_sheet.dart';
 import '../widgets/ios.dart';
@@ -178,49 +179,53 @@ class _JokeEditorScreenState extends State<JokeEditorScreen>
   }
 
   Widget _page(ColorScheme scheme) {
-    return TextField(
+    return AutoDirection(
       controller: _text,
-      onTap: pomodoro.dismiss,
-      onChanged: (_) => pomodoro.dismiss(),
-      autofocus: widget.joke == null,
-      expands: true,
-      maxLines: null,
-      textAlignVertical: TextAlignVertical.top,
-      textCapitalization: TextCapitalization.sentences,
-      style: const TextStyle(fontSize: 18, height: 1.5),
-      decoration: InputDecoration(
-        hintText: L.t('hint'),
-        hintStyle: TextStyle(color: scheme.onSurfaceVariant),
-        border: InputBorder.none,
-        contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-      ),
-      contextMenuBuilder: (context, editable) {
-        final sel = _text.selection;
-        final marked = sel.isValid &&
-            _text.ranges.any((r) => sel.start <= r.end && sel.end >= r.start);
-        ContextMenuButtonItem item(String key, VoidCallback action) =>
-            ContextMenuButtonItem(
-              label: L.t(key),
-              onPressed: () {
-                action();
-                editable.hideToolbar();
-              },
-            );
-        return AdaptiveTextSelectionToolbar.buttonItems(
-          anchors: editable.contextMenuAnchors,
-          buttonItems: [
-            if (sel.isValid && !sel.isCollapsed) ...[
-              item('mark', _text.markSelection),
-              item('toCategory', () {
-                _text.markSelection();
-                _pickCategory();
-              }),
+      builder: (direction) => TextField(
+        textDirection: direction,
+        controller: _text,
+        onTap: pomodoro.dismiss,
+        onChanged: (_) => pomodoro.dismiss(),
+        autofocus: widget.joke == null,
+        expands: true,
+        maxLines: null,
+        textAlignVertical: TextAlignVertical.top,
+        textCapitalization: TextCapitalization.sentences,
+        style: const TextStyle(fontSize: 18, height: 1.5, letterSpacing: 0),
+        decoration: InputDecoration(
+          hintText: L.t('hint'),
+          hintStyle: TextStyle(color: scheme.onSurfaceVariant),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+        ),
+        contextMenuBuilder: (context, editable) {
+          final sel = _text.selection;
+          final marked = sel.isValid &&
+              _text.ranges.any((r) => sel.start <= r.end && sel.end >= r.start);
+          ContextMenuButtonItem item(String key, VoidCallback action) =>
+              ContextMenuButtonItem(
+                label: L.t(key),
+                onPressed: () {
+                  action();
+                  editable.hideToolbar();
+                },
+              );
+          return AdaptiveTextSelectionToolbar.buttonItems(
+            anchors: editable.contextMenuAnchors,
+            buttonItems: [
+              if (sel.isValid && !sel.isCollapsed) ...[
+                item('mark', _text.markSelection),
+                item('toCategory', () {
+                  _text.markSelection();
+                  _pickCategory();
+                }),
+              ],
+              if (marked) item('unmark', _text.unmarkSelection),
+              ...editable.contextMenuButtonItems,
             ],
-            if (marked) item('unmark', _text.unmarkSelection),
-            ...editable.contextMenuButtonItems,
-          ],
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
@@ -257,8 +262,9 @@ class _JokeEditorScreenState extends State<JokeEditorScreen>
                 const SizedBox(height: 24, child: VerticalDivider(width: 20)),
                 for (final n in names)
                   Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ActionChip(label: Text('#$n'), onPressed: open),
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child:
+                        ActionChip(label: Text(tagLabel(n)), onPressed: open),
                   ),
                 TextButton.icon(
                   icon: const Icon(CupertinoIcons.tag, size: 18),

@@ -57,7 +57,7 @@ class SettingsScreen extends StatelessWidget {
               onTap: onTap,
             );
         Widget header(String key) => Padding(
-              padding: const EdgeInsets.fromLTRB(32, 16, 16, 2),
+              padding: const EdgeInsetsDirectional.fromSTEB(32, 16, 16, 2),
               child: Text(L.t(key),
                   style: TextStyle(
                       fontSize: 13,
@@ -75,7 +75,7 @@ class SettingsScreen extends StatelessWidget {
                           TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
                   title: Text(L.t('help')),
                   trailing:
-                      const Icon(CupertinoIcons.chevron_forward, size: 18),
+                      Icon(chevronForward, size: 18),
                   onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                           builder: (_) => const HelpScreen())),
@@ -110,7 +110,7 @@ class SettingsScreen extends StatelessWidget {
                 child: ListTile(
                   title: Text(L.t('categories')),
                   trailing:
-                      const Icon(CupertinoIcons.chevron_forward, size: 18),
+                      Icon(chevronForward, size: 18),
                   onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                           builder: (_) => const CategoriesScreen())),

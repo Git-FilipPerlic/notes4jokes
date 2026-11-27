@@ -1,16 +1,21 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/strings.dart';
+import 'ios.dart';
 
 /// Midnight of [d], so dates can be compared by day.
 DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
-String formatDate(DateTime d) => '${d.day}.${d.month}.${d.year}.';
+String formatDate(DateTime d) => L.isRtl
+    ? '${d.day}/${d.month}/${d.year}'
+    : '${d.day}.${d.month}.${d.year}.';
 
 String formatTime(DateTime d) => '${_two(d.hour)}:${_two(d.minute)}';
+
+/// Lists in the translations may use the Latin or the Arabic comma.
+final _comma = RegExp('[,\u060C]');
 
 /// A flat month grid, Monday first, with a dot under days that have events.
 class MonthCalendar extends StatefulWidget {
@@ -37,7 +42,7 @@ class _MonthCalendarState extends State<MonthCalendar> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final months = L.t('months').split(',');
+    final months = L.t('months').split(_comma);
     final leading = _month.weekday - 1;
     final length = DateTime(_month.year, _month.month + 1, 0).day;
     final weeks = ((leading + length) / 7).ceil();
@@ -54,18 +59,18 @@ class _MonthCalendarState extends State<MonthCalendar> {
                       fontSize: 17, fontWeight: FontWeight.w600)),
             ),
             IconButton(
-              icon: Icon(CupertinoIcons.chevron_back, color: scheme.primary),
+              icon: Icon(chevronBack, color: scheme.primary),
               onPressed: () => _move(-1),
             ),
             IconButton(
-              icon: Icon(CupertinoIcons.chevron_forward, color: scheme.primary),
+              icon: Icon(chevronForward, color: scheme.primary),
               onPressed: () => _move(1),
             ),
           ],
         ),
         Row(
           children: [
-            for (final name in L.t('weekdays').split(','))
+            for (final name in L.t('weekdays').split(_comma))
               Expanded(
                 child: Text(name,
                     textAlign: TextAlign.center,

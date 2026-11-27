@@ -94,7 +94,7 @@ class _ShowsScreenState extends State<ShowsScreen> {
   }
 
   Widget _header(String text) => Padding(
-        padding: const EdgeInsets.fromLTRB(32, 14, 16, 2),
+        padding: const EdgeInsetsDirectional.fromSTEB(32, 14, 16, 2),
         child: Text(text,
             style: TextStyle(
                 fontSize: 13,
@@ -106,7 +106,7 @@ class _ShowsScreenState extends State<ShowsScreen> {
       child: ListTile(
         title: Text(s.name),
         subtitle: when == null ? null : Text(when),
-        trailing: const Icon(CupertinoIcons.chevron_forward, size: 18),
+        trailing: Icon(chevronForward, size: 18),
         onTap: () => _open(s.id),
       ),
     );

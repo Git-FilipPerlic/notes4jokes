@@ -22,7 +22,7 @@ class HelpScreen extends StatelessWidget {
             children: [
               for (final section in helpSections()) ...[
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(32, 16, 16, 2),
+                  padding: const EdgeInsetsDirectional.fromSTEB(32, 16, 16, 2),
                   child: Text(section.title,
                       style: const TextStyle(
                           fontSize: 17, fontWeight: FontWeight.w600)),

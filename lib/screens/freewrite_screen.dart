@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/store.dart';
 import '../l10n/strings.dart';
 import '../services/pomodoro.dart';
+import '../services/text_tools.dart';
 import '../widgets/pomodoro_bar.dart';
 
 /// The one endless page for free association. Always opens where you left
@@ -74,25 +75,31 @@ class _FreewriteScreenState extends State<FreewriteScreen>
           children: [
             if (_showTimer) const PomodoroBar(),
             Expanded(
-              child: TextField(
+              child: AutoDirection(
                 controller: _text,
-                autofocus: true,
-                expands: true,
-                maxLines: null,
-                textAlignVertical: TextAlignVertical.top,
-                textCapitalization: TextCapitalization.sentences,
-                style: const TextStyle(fontSize: 18, height: 1.5),
-                onTap: pomodoro.dismiss,
-                onChanged: (_) {
-                  pomodoro.dismiss();
-                  _debounce?.cancel();
-                  _debounce = Timer(const Duration(milliseconds: 500), _flush);
-                },
-                decoration: InputDecoration(
-                  hintText: L.t('scratchpadHint'),
-                  hintStyle: TextStyle(color: scheme.onSurfaceVariant),
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                builder: (direction) => TextField(
+                  textDirection: direction,
+                  controller: _text,
+                  autofocus: true,
+                  expands: true,
+                  maxLines: null,
+                  textAlignVertical: TextAlignVertical.top,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: const TextStyle(
+                      fontSize: 18, height: 1.5, letterSpacing: 0),
+                  onTap: pomodoro.dismiss,
+                  onChanged: (_) {
+                    pomodoro.dismiss();
+                    _debounce?.cancel();
+                    _debounce =
+                        Timer(const Duration(milliseconds: 500), _flush);
+                  },
+                  decoration: InputDecoration(
+                    hintText: L.t('scratchpadHint'),
+                    hintStyle: TextStyle(color: scheme.onSurfaceVariant),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  ),
                 ),
               ),
             ),

@@ -43,3 +43,9 @@ Future<bool> confirmDelete(BuildContext context, String question) async {
   );
   return ok ?? false;
 }
+
+/// The Cupertino chevrons don't mirror by themselves for Arabic.
+IconData get chevronForward =>
+    L.isRtl ? CupertinoIcons.chevron_back : CupertinoIcons.chevron_forward;
+IconData get chevronBack =>
+    L.isRtl ? CupertinoIcons.chevron_forward : CupertinoIcons.chevron_back;

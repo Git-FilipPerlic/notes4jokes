@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart'
     show CheckboxListTile, FilledButton, Scrollable;
+import 'package:flutter/material.dart' show BackButton;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,7 +24,7 @@ void main() {
     await tester.tap(find.byIcon(CupertinoIcons.scribble));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(EditableText), 'avion, kafa');
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
     expect(store.scratchpad, 'avion, kafa');
@@ -39,7 +40,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(CupertinoIcons.add).first);
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
     final date = store.shows.single.date!;
@@ -198,7 +199,7 @@ void main() {
     await tester.tap(find.byIcon(CupertinoIcons.square_pencil));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(EditableText), 'Moja prva šala');
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
     expect(store.jokes.first.text, 'Moja prva šala');

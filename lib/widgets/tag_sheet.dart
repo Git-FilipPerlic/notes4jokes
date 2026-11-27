@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../data/store.dart';
 import '../l10n/strings.dart';
+import '../services/text_tools.dart';
 
 /// Bottom sheet for picking and creating tags. Edits [selected] in place.
 Future<void> showTagSheet(
@@ -102,7 +103,7 @@ class _TagSheetState extends State<_TagSheet> {
               children: [
                 for (final t in store.tags)
                   FilterChip(
-                    label: Text('#${t.name}'),
+                    label: Text(tagLabel(t.name)),
                     selected: widget.selected.contains(t.id),
                     onSelected: (on) => _set(t.id, on),
                   ),

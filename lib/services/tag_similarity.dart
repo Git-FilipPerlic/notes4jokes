@@ -1,7 +1,8 @@
 import 'dart:math';
 
-String _norm(String s) => s
-    .toLowerCase()
+import 'text_tools.dart';
+
+String _norm(String s) => foldForSearch(s)
     .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
     .trim();
 

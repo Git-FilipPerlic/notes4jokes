@@ -44,11 +44,17 @@ don't build large unrequested features either.
   step with behaviour. The user wants to later screen-record a demo walking
   through every feature.
 - Demo videos (4 clips) were recorded on 2026-11-27 into
-  `D:\All Work
-otes4jokes-demo` with a separate demo app
+  `D:\All Work\notes4jokes-demo` with a separate demo app
   (`flutter build apk --debug --android-project-arg demo=true`, id suffix
   `.demo`) so real notes aren't touched. Tell the user not to use the phone
   while a script drives it.
+- **Arabic** (4th language, after the redesign commit): RTL comes from
+  `flutter_localizations` + `L.localeOf` (Serbian must be `sr-Latn`). Writing
+  direction follows the text itself (`services/text_tools.dart`, which also
+  folds Arabic letters for search and reads Arabic digits). Use directional
+  insets/alignments, and `chevronForward`/`chevronBack` from `widgets/ios.dart`.
+  Calendar stays Gregorian, Monday first (user's choice). The translation has
+  not been checked by a native speaker.
 - **Audio recording was removed** at the user's request (UI, packages, mic
   permission). `Recording` stays in the model and the old audio files stay on
   the phone, so nothing is lost if it comes back. Laugh detection and the
@@ -62,10 +68,9 @@ otes4jokes-demo` with a separate demo app
   and Stage mode vibration setting — built and working.
 - Categories (theme folders alongside tags) — built and working.
 - Follow-along (teleprompter read-through) — built and working.
-- Git repo initialized locally (`master` branch). No remote configured yet —
-  `gh` CLI isn't installed/authenticated on the dev machine. If the user wants
-  this pushed to GitHub, either install+auth `gh` or ask them for a remote
-  URL to `git remote add origin <url>` and push.
+- Git: `master`, remote `origin` is
+  `https://github.com/Git-FilipPerlic/notes4jokes.git`. Commit and push only
+  when the user asks.
 
 ## Environment gotchas (don't rediscover these)
 

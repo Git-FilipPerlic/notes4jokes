@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/store.dart';
 import '../l10n/strings.dart';
 import '../services/pomodoro.dart';
+import '../services/text_tools.dart';
 
 /// Timer controls shown above the freewrite page. No clock on purpose: the
 /// point is to write, the alarm tells you when time is up.
@@ -17,7 +18,7 @@ class PomodoroBar extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([pomodoro, store]),
       builder: (context, _) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 8, 4),
+        padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 8, 4),
         child: Row(
           children: [
             Expanded(
@@ -103,7 +104,7 @@ class PomodoroBar extends StatelessWidget {
     if (saved != true) return;
 
     // At least 1 everywhere: zero minutes or cycles makes no sense.
-    int read(int i) => max(1, int.tryParse(typed[i]) ?? values[i]);
+    int read(int i) => max(1, parseNumber(typed[i]) ?? values[i]);
     store.setPomodoroDurations(
       workMin: read(0),
       shortBreakMin: read(1),

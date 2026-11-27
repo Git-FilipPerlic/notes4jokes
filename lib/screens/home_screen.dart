@@ -5,8 +5,10 @@ import '../data/store.dart';
 import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../services/export.dart';
+import '../services/text_tools.dart';
 import '../widgets/category_sheet.dart';
 import '../widgets/ios.dart';
+import '../widgets/month_calendar.dart';
 import 'freewrite_screen.dart';
 import 'joke_editor_screen.dart';
 import 'settings_screen.dart';
@@ -48,17 +50,17 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _matches(Joke j, String? tag, String? categoryId) {
     if (tag != null && !j.tagIds.contains(tag)) return false;
     if (categoryId != null && j.categoryId != categoryId) return false;
-    final q = _search.text.trim().toLowerCase();
+    final q = foldForSearch(_search.text.trim());
     if (q.isEmpty) return true;
-    if (j.text.toLowerCase().contains(q)) return true;
+    if (foldForSearch(j.text).contains(q)) return true;
     final category =
         j.categoryId == null ? null : store.categoryById(j.categoryId!);
     if (category != null &&
-        store.categoryLabel(category).toLowerCase().contains(q)) {
+        foldForSearch(store.categoryLabel(category)).contains(q)) {
       return true;
     }
     return j.tagIds
-        .any((id) => (store.tagById(id)?.name.toLowerCase() ?? '').contains(q));
+        .any((id) => foldForSearch(store.tagById(id)?.name ?? '').contains(q));
   }
 
   @override
@@ -136,12 +138,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _header() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 8, 4),
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 12, 8, 4),
       child: Row(
         children: [
           Expanded(
             child: Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Image.asset(
                 Theme.of(context).brightness == Brightness.dark
                     ? 'assets/images/header_dark.png'
@@ -190,7 +192,7 @@ class _HomeScreenState extends State<HomeScreen> {
       List<Tag> tags, String? selected) {
     final scheme = Theme.of(context).colorScheme;
     Widget chip(String label, String? id) => Padding(
-          padding: const EdgeInsets.only(right: 8),
+          padding: const EdgeInsetsDirectional.only(end: 8),
           child: ChoiceChip(
             label: Text(label),
             selected: selected == id,
@@ -199,7 +201,7 @@ class _HomeScreenState extends State<HomeScreen> {
         );
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 8, 0),
       child: Row(
         children: [
           if (categories.isNotEmpty)
@@ -228,7 +230,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 height: 24,
                 child: VerticalDivider(width: 20, color: scheme.outline)),
           if (tags.isNotEmpty) chip(L.t('allCategories'), null),
-          for (final t in tags) chip('#${t.name}', t.id),
+          for (final t in tags) chip(tagLabel(t.name), t.id),
         ],
       ),
     );
@@ -243,7 +245,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final tags = j.tagIds
         .map((id) => store.tagById(id)?.name)
         .whereType<String>()
-        .map((n) => '#$n')
+        .map(tagLabel)
         .join(' ');
     final small = TextStyle(fontSize: 14, color: scheme.onSurfaceVariant);
     final category =
@@ -276,6 +278,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title,
+                        textDirection: directionOf(title),
                         maxLines: rest.isEmpty ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -284,6 +287,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(rest,
+                            textDirection: directionOf(rest),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: small),
@@ -327,8 +331,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (d.year == now.year && d.month == now.month && d.day == now.day) {
       return '${two(d.hour)}:${two(d.minute)}';
     }
-    final short = '${d.day}.${d.month}.';
-    return d.year == now.year ? short : '$short${d.year}.';
+    if (d.year != now.year) return formatDate(d);
+    return L.isRtl ? '${d.day}/${d.month}' : '${d.day}.${d.month}.';
   }
 
   Widget _bottomBar() {

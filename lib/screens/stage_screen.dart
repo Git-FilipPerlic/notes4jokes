@@ -8,6 +8,7 @@ import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../services/buzz.dart';
 import '../services/stage_directions.dart';
+import '../services/text_tools.dart';
 
 /// Stage mode: one short "cue card" tile per joke. The current tile is large
 /// and bright, neighbours are dimmed. Tap (or long-press) a highlighted
@@ -117,7 +118,8 @@ class _StageScreenState extends State<StageScreen> {
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
-        title: Text('${_index + 1} / ${jokes.length}'),
+        title: Text('${_index + 1} / ${jokes.length}',
+            textDirection: TextDirection.ltr),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(28),
           child: Column(
@@ -133,6 +135,7 @@ class _StageScreenState extends State<StageScreen> {
                   targetSec == 0
                       ? _fmt(_elapsedSec)
                       : '${_fmt(_elapsedSec)} / ${_fmt(targetSec)}',
+                  textDirection: TextDirection.ltr,
                   style: TextStyle(
                     fontSize: 12,
                     color: _endFired ? Colors.redAccent : Colors.white70,
@@ -309,6 +312,7 @@ class _StageScreenState extends State<StageScreen> {
                         child: Text(
                           renderStageDirections(c.value),
                           textAlign: TextAlign.center,
+                          textDirection: directionOf(c.value),
                           style: TextStyle(
                             fontSize: 44,
                             fontWeight: FontWeight.w800,
@@ -333,6 +337,7 @@ class _StageScreenState extends State<StageScreen> {
                         child: Text(
                           renderStageDirections(openSentences.join('\n\n')),
                           textAlign: TextAlign.center,
+                          textDirection: directionOf(joke.text),
                           style: const TextStyle(
                               fontSize: 20,
                               height: 1.35,

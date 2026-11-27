@@ -120,7 +120,7 @@ class Joke {
 
   /// The full sentence that contains the keyword (for tap-to-expand on stage).
   String sentenceOf(KeywordRange r) {
-    for (final m in RegExp(r'[^.!?\n]+[.!?]*').allMatches(text)) {
+    for (final m in RegExp(r'[^.!?؟۔\n]+[.!?؟۔]*').allMatches(text)) {
       if (r.start >= m.start && r.start < m.end) {
         return m.group(0)!.trim();
       }

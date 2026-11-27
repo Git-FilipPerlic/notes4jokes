@@ -6,6 +6,7 @@ import '../data/store.dart';
 import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../services/stage_directions.dart';
+import '../services/text_tools.dart';
 
 /// Teleprompter-style read-through: the joke's full text, auto-scrolling at
 /// roughly its estimated speaking pace, with an adjustable font size for
@@ -103,13 +104,18 @@ class _FollowAlongScreenState extends State<FollowAlongScreen> {
       body: SingleChildScrollView(
         controller: _scroll,
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: _fontSize,
-            height: 1.5,
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
+        child: SizedBox(
+          width: double.infinity,
+          child: Text(
+            text,
+            textDirection: directionOf(widget.joke.text),
+            style: TextStyle(
+              fontSize: _fontSize,
+              height: 1.5,
+              letterSpacing: 0,
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ),

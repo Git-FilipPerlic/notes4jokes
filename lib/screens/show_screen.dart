@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../data/store.dart';
 import '../l10n/strings.dart';
 import '../models/models.dart';
+import '../services/text_tools.dart';
 import '../theme.dart';
 import '../widgets/ios.dart';
 import '../widgets/month_calendar.dart';
@@ -50,7 +51,7 @@ class _ShowScreenState extends State<ShowScreen> {
     if (show == null) return;
     final name = _name.text.trim();
     if (name.isNotEmpty) show.name = name;
-    show.targetMinutes = int.tryParse(_target.text) ?? show.targetMinutes;
+    show.targetMinutes = parseNumber(_target.text) ?? show.targetMinutes;
     store.upsertShow(show);
   }
 
@@ -125,7 +126,9 @@ class _ShowScreenState extends State<ShowScreen> {
                         CheckboxListTile(
                           value: chosen.contains(j.id),
                           title: Text(j.text,
-                              maxLines: 2, overflow: TextOverflow.ellipsis),
+                              textDirection: directionOf(j.text),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis),
                           subtitle: Text('~${j.estSeconds}s'),
                           onChanged: (on) => setSheet(() {
                             on == true ? chosen.add(j.id) : chosen.remove(j.id);
@@ -324,7 +327,9 @@ class _ShowScreenState extends State<ShowScreen> {
                               key: ValueKey(j.id),
                               leading: Text('${i + 1}'),
                               title: Text(j.text,
-                                  maxLines: 1, overflow: TextOverflow.ellipsis),
+                                  textDirection: directionOf(j.text),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis),
                               subtitle: Text(
                                   '~${j.estSeconds}s · ${L.t(j.status.name)}'),
                               trailing: const Icon(Icons.drag_handle),
