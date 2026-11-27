@@ -16,7 +16,8 @@ import '../services/stage_directions.dart';
 class StageScreen extends StatefulWidget {
   final List<Joke> jokes;
   final int targetMinutes;
-  const StageScreen({super.key, required this.jokes, required this.targetMinutes});
+  const StageScreen(
+      {super.key, required this.jokes, required this.targetMinutes});
 
   @override
   State<StageScreen> createState() => _StageScreenState();
@@ -190,9 +191,10 @@ class _StageScreenState extends State<StageScreen> {
               itemBuilder: (context, i) => AnimatedBuilder(
                 animation: _pages,
                 builder: (context, _) {
-                  final page = (_pages.hasClients && _pages.position.haveDimensions)
-                      ? (_pages.page ?? _index.toDouble())
-                      : _index.toDouble();
+                  final page =
+                      (_pages.hasClients && _pages.position.haveDimensions)
+                          ? (_pages.page ?? _index.toDouble())
+                          : _index.toDouble();
                   final diff = (page - i).abs().clamp(0.0, 1.0);
                   return Opacity(
                     opacity: 1.0 - 0.75 * diff,
@@ -332,7 +334,9 @@ class _StageScreenState extends State<StageScreen> {
                           renderStageDirections(openSentences.join('\n\n')),
                           textAlign: TextAlign.center,
                           style: const TextStyle(
-                              fontSize: 20, height: 1.35, color: Colors.white70),
+                              fontSize: 20,
+                              height: 1.35,
+                              color: Colors.white70),
                         ),
                       ),
               ),

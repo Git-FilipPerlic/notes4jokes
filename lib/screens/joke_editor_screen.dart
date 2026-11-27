@@ -1,13 +1,26 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../data/store.dart';
 import '../l10n/strings.dart';
 import '../models/models.dart';
+import '../services/pomodoro.dart';
+import '../theme.dart';
+import '../widgets/category_sheet.dart';
+import '../widgets/ios.dart';
 import '../widgets/keyword_controller.dart';
-import '../widgets/lined_paper.dart';
-import '../widgets/recordings_panel.dart';
+import '../widgets/tag_sheet.dart';
 import 'follow_along_screen.dart';
+import 'freewrite_screen.dart';
+import 'joke_details_screen.dart';
 
+enum _Action { followAlong, delete }
+
+/// A plain page to write on, with the joke's tags along the bottom. Saves by
+/// itself. Select a word to mark it as a keyword from the selection menu.
 class JokeEditorScreen extends StatefulWidget {
   final Joke? joke;
   const JokeEditorScreen({super.key, this.joke});
@@ -16,276 +29,247 @@ class JokeEditorScreen extends StatefulWidget {
   State<JokeEditorScreen> createState() => _JokeEditorScreenState();
 }
 
-class _JokeEditorScreenState extends State<JokeEditorScreen> {
+class _JokeEditorScreenState extends State<JokeEditorScreen>
+    with WidgetsBindingObserver {
   late final Joke _joke;
   late final KeywordController _text;
-  final _tagField = TextEditingController();
+  late String _saved;
+  Timer? _debounce;
+  bool _deleted = false;
 
   @override
   void initState() {
     super.initState();
     final j = widget.joke;
+    // Work on a copy so the stored joke only changes through upsertJoke.
     _joke = j == null
         ? Joke(id: AppStore.newId())
-        : Joke(
-            id: j.id,
-            text: j.text,
-            keywords: [...j.keywords],
-            tagIds: {...j.tagIds},
-            categoryId: j.categoryId,
-            rating: j.rating,
-            status: j.status,
-            recordings: [...j.recordings],
-          );
+        : Joke.fromJson(
+            jsonDecode(jsonEncode(j.toJson())) as Map<String, dynamic>);
     _text = KeywordController(text: _joke.text)..ranges = [..._joke.keywords];
+    _saved = _snapshot();
+    _text.addListener(_scheduleSave);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _save();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _debounce?.cancel();
     _text.dispose();
-    _tagField.dispose();
     super.dispose();
   }
 
-  void _saveAndClose() {
+  /// Everything but the timestamp, to tell whether anything really changed.
+  String _snapshot() {
     _joke.text = _text.text;
     _joke.keywords = _text.ranges;
-    if (_joke.text.trim().isNotEmpty) store.upsertJoke(_joke);
-    Navigator.of(context).pop();
+    return jsonEncode(_joke.toJson()..remove('updated'));
   }
 
-  Future<void> _addTag() async {
-    final name = _tagField.text.trim();
-    if (name.isEmpty) return;
-    _tagField.clear();
+  void _scheduleSave() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 500), _save);
+  }
 
-    final similar = store.similarTo(name);
-    if (similar != null) {
-      final merge = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          content: Text(L.t('mergeQ', {'a': name, 'b': similar.name})),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text(L.t('no'))),
-            FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text(L.t('yes'))),
-          ],
-        ),
-      );
-      if (!mounted) return;
-      if (merge == true) {
-        setState(() => _joke.tagIds.add(similar.id));
-        return;
-      }
+  void _save() {
+    _debounce?.cancel();
+    if (_deleted) return;
+    final now = _snapshot();
+    if (now == _saved || _joke.text.trim().isEmpty) return;
+    _saved = now;
+    store.upsertJoke(_joke);
+  }
+
+  void _tagsChanged() {
+    setState(() {});
+    _scheduleSave();
+  }
+
+  Future<void> _pickCategory() async {
+    final id = await showCategorySheet(context,
+        categories: store.categories,
+        selected: _joke.categoryId,
+        noneLabel: L.t('noCategory'));
+    if (id == null || !mounted) return;
+    setState(() => _joke.categoryId = id.isEmpty ? null : id);
+    _scheduleSave();
+  }
+
+  Future<void> _push(Widget screen) async {
+    _save();
+    FocusScope.of(context).unfocus();
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => screen));
+  }
+
+  Future<void> _onAction(_Action action) async {
+    switch (action) {
+      case _Action.followAlong:
+        await _push(Theme(
+            data: AppTheme.dark,
+            child:
+                FollowAlongScreen(joke: Joke(id: _joke.id, text: _text.text))));
+      case _Action.delete:
+        if (!await confirmDelete(context, L.t('deleteJokeQ'))) return;
+        if (!mounted) return;
+        _deleted = true;
+        store.deleteJoke(_joke.id);
+        Navigator.of(context).pop();
     }
-    final tag = store.createTag(name);
-    setState(() => _joke.tagIds.add(tag.id));
   }
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return PopScope(
-      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _saveAndClose();
+        if (didPop) _save();
       },
       child: Scaffold(
+        backgroundColor: scheme.surfaceContainer,
         appBar: AppBar(
-          title: Text(widget.joke == null ? L.t('newJoke') : L.t('jokes')),
+          backgroundColor: scheme.surfaceContainer,
           actions: [
             IconButton(
-              icon: const Icon(Icons.visibility_outlined),
-              tooltip: L.t('followAlong'),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => FollowAlongScreen(
-                      joke: Joke(id: _joke.id, text: _text.text)))),
+              icon: const Icon(CupertinoIcons.scribble),
+              tooltip: L.t('freewrite'),
+              onPressed: () => _push(const FreewriteScreen()),
             ),
-            if (widget.joke != null)
-              IconButton(
-                icon: const Icon(Icons.delete_outline),
-                tooltip: L.t('delete'),
-                onPressed: () {
-                  store.deleteJoke(_joke.id);
-                  Navigator.of(context).pop();
-                },
-              ),
-            TextButton(onPressed: _saveAndClose, child: Text(L.t('save'))),
+            IconButton(
+              icon: const Icon(CupertinoIcons.info_circle),
+              tooltip: L.t('details'),
+              onPressed: () => _push(
+                  JokeDetailsScreen(joke: _joke, onChanged: _scheduleSave)),
+            ),
+            PopupMenuButton<_Action>(
+              tooltip: L.t('more'),
+              icon: const Icon(CupertinoIcons.ellipsis_circle),
+              position: PopupMenuPosition.under,
+              onSelected: _onAction,
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                    value: _Action.followAlong,
+                    child: Text(L.t('followAlong'))),
+                PopupMenuItem(
+                    value: _Action.delete,
+                    child: Text(L.t('delete'),
+                        style: const TextStyle(
+                            color: CupertinoColors.destructiveRed))),
+              ],
+            ),
           ],
         ),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            LinedPaper(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(48, 10, 16, 10),
-                child: TextField(
-                  controller: _text,
-                  autofocus: widget.joke == null,
-                  minLines: 6,
-                  maxLines: null,
-                  cursorColor: const Color(0xFF7A1631),
-                  style: const TextStyle(
-                    fontSize: 18,
-                    height: 1.4,
-                    color: Colors.black87,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: L.t('hint'),
-                    hintStyle: const TextStyle(color: Colors.black45),
-                    border: InputBorder.none,
-                    isCollapsed: true,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                FilledButton.tonalIcon(
-                  icon: const Icon(Icons.highlight),
-                  label: Text(L.t('mark')),
-                  onPressed: () => setState(_text.markSelection),
-                ),
-                const SizedBox(width: 8),
-                IconButton(
-                  icon: const Icon(Icons.highlight_off),
-                  tooltip: L.t('unmark'),
-                  onPressed: () => setState(_text.unmarkSelection),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(L.t('markHelp'),
-                  style: Theme.of(context).textTheme.bodySmall),
-            ),
-            const Divider(height: 32),
-            Text(L.t('rating'), style: Theme.of(context).textTheme.titleSmall),
-            Row(
-              children: [
-                for (var i = 1; i <= 5; i++)
-                  IconButton(
-                    icon: Icon(
-                      i <= _joke.rating ? Icons.star : Icons.star_border,
-                      color: Colors.amber,
-                    ),
-                    onPressed: () => setState(
-                        () => _joke.rating = _joke.rating == i ? 0 : i),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(L.t('status'), style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 8),
-            SegmentedButton<JokeStatus>(
-              segments: [
-                ButtonSegment(
-                    value: JokeStatus.rough, label: Text(L.t('rough'))),
-                ButtonSegment(
-                    value: JokeStatus.tested, label: Text(L.t('tested'))),
-                ButtonSegment(
-                    value: JokeStatus.ready, label: Text(L.t('ready'))),
-              ],
-              selected: {_joke.status},
-              onSelectionChanged: (s) => setState(() => _joke.status = s.first),
-            ),
-            const Divider(height: 32),
-            Text(L.t('category'), style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 8),
-            ListenableBuilder(
-              listenable: store,
-              builder: (context, _) => Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final c in store.categories)
-                    ChoiceChip(
-                      label: Text(c.name),
-                      selected: _joke.categoryId == c.id,
-                      onSelected: (on) => setState(
-                          () => _joke.categoryId = on ? c.id : null),
-                    ),
-                  ActionChip(
-                    avatar: const Icon(Icons.add, size: 18),
-                    label: Text(L.t('newCategory')),
-                    onPressed: () async {
-                      final ctrl = TextEditingController();
-                      final name = await showDialog<String>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: Text(L.t('newCategory')),
-                          content: TextField(controller: ctrl, autofocus: true),
-                          actions: [
-                            TextButton(
-                                onPressed: () => Navigator.pop(ctx),
-                                child: Text(L.t('no'))),
-                            FilledButton(
-                                onPressed: () =>
-                                    Navigator.pop(ctx, ctrl.text.trim()),
-                                child: Text(L.t('save'))),
-                          ],
-                        ),
-                      );
-                      if (name != null && name.isNotEmpty) {
-                        final c = store.createCategory(name);
-                        setState(() => _joke.categoryId = c.id);
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 32),
-            Text(L.t('tags'), style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 8),
-            ListenableBuilder(
-              listenable: store,
-              builder: (context, _) => Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final t in store.tags)
-                    FilterChip(
-                      label: Text(t.name),
-                      selected: _joke.tagIds.contains(t.id),
-                      onSelected: (on) => setState(() {
-                        on ? _joke.tagIds.add(t.id) : _joke.tagIds.remove(t.id);
-                      }),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _tagField,
-                    decoration: InputDecoration(
-                      hintText: L.t('addTag'),
-                      isDense: true,
-                      border: const OutlineInputBorder(),
-                    ),
-                    onSubmitted: (_) => _addTag(),
-                  ),
-                ),
-                IconButton(icon: const Icon(Icons.add), onPressed: _addTag),
-              ],
-            ),
-            const Divider(height: 32),
-            Text(L.t('recordings'),
-                style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 8),
-            RecordingsPanel(
-              recordings: _joke.recordings,
-              onChanged: (list) => setState(() => _joke.recordings = list),
-            ),
-          ],
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(child: _page(scheme)),
+              _tagBar(),
+            ],
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _page(ColorScheme scheme) {
+    return TextField(
+      controller: _text,
+      onTap: pomodoro.dismiss,
+      onChanged: (_) => pomodoro.dismiss(),
+      autofocus: widget.joke == null,
+      expands: true,
+      maxLines: null,
+      textAlignVertical: TextAlignVertical.top,
+      textCapitalization: TextCapitalization.sentences,
+      style: const TextStyle(fontSize: 18, height: 1.5),
+      decoration: InputDecoration(
+        hintText: L.t('hint'),
+        hintStyle: TextStyle(color: scheme.onSurfaceVariant),
+        border: InputBorder.none,
+        contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+      ),
+      contextMenuBuilder: (context, editable) {
+        final sel = _text.selection;
+        final marked = sel.isValid &&
+            _text.ranges.any((r) => sel.start <= r.end && sel.end >= r.start);
+        ContextMenuButtonItem item(String key, VoidCallback action) =>
+            ContextMenuButtonItem(
+              label: L.t(key),
+              onPressed: () {
+                action();
+                editable.hideToolbar();
+              },
+            );
+        return AdaptiveTextSelectionToolbar.buttonItems(
+          anchors: editable.contextMenuAnchors,
+          buttonItems: [
+            if (sel.isValid && !sel.isCollapsed) ...[
+              item('mark', _text.markSelection),
+              item('toCategory', () {
+                _text.markSelection();
+                _pickCategory();
+              }),
+            ],
+            if (marked) item('unmark', _text.unmarkSelection),
+            ...editable.contextMenuButtonItems,
+          ],
+        );
+      },
+    );
+  }
+
+  /// Category on the left (one, broad), tags after it (many, with #).
+  Widget _tagBar() {
+    final names = _joke.tagIds
+        .map((id) => store.tagById(id)?.name)
+        .whereType<String>()
+        .toList();
+    void open() => showTagSheet(context, _joke.tagIds, _tagsChanged);
+    final category =
+        _joke.categoryId == null ? null : store.categoryById(_joke.categoryId!);
+    return Column(
+      children: [
+        const Divider(),
+        SizedBox(
+          width: double.infinity,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                TextButton.icon(
+                  icon: Icon(
+                      category == null
+                          ? CupertinoIcons.folder
+                          : CupertinoIcons.folder_fill,
+                      size: 18),
+                  label: Text(category == null
+                      ? L.t('category')
+                      : store.categoryLabel(category)),
+                  onPressed: _pickCategory,
+                ),
+                const SizedBox(height: 24, child: VerticalDivider(width: 20)),
+                for (final n in names)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ActionChip(label: Text('#$n'), onPressed: open),
+                  ),
+                TextButton.icon(
+                  icon: const Icon(CupertinoIcons.tag, size: 18),
+                  label: Text(L.t(names.isEmpty ? 'addTag' : 'tags')),
+                  onPressed: open,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

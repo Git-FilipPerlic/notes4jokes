@@ -1,8 +1,12 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../data/store.dart';
 import '../l10n/strings.dart';
 import '../models/models.dart';
+import '../theme.dart';
+import '../widgets/ios.dart';
+import '../widgets/month_calendar.dart';
 import 'stage_screen.dart';
 
 class ShowScreen extends StatefulWidget {
@@ -50,30 +54,97 @@ class _ShowScreenState extends State<ShowScreen> {
     store.upsertShow(show);
   }
 
+  void _setDate(DateTime date) {
+    final show = _show..date = date;
+    store.upsertShow(show);
+  }
+
+  Future<void> _pickDate() async {
+    final old = _show.date;
+    final day = await showModalBottomSheet<DateTime>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: MonthCalendar(
+            selected: old ?? DateTime.now(),
+            onSelected: (d) => Navigator.pop(ctx, d),
+          ),
+        ),
+      ),
+    );
+    if (day == null || !mounted) return;
+    _setDate(DateTime(
+        day.year, day.month, day.day, old?.hour ?? 20, old?.minute ?? 0));
+  }
+
+  Future<void> _pickTime() async {
+    final old = _show.date;
+    if (old == null) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: SizedBox(
+          height: 220,
+          child: CupertinoTheme(
+            data: CupertinoThemeData(brightness: Theme.of(ctx).brightness),
+            child: CupertinoDatePicker(
+              mode: CupertinoDatePickerMode.time,
+              use24hFormat: true,
+              initialDateTime: old,
+              onDateTimeChanged: (t) => _setDate(
+                  DateTime(old.year, old.month, old.day, t.hour, t.minute)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _pickJokes() async {
     final show = _show;
     final chosen = {...show.jokeIds};
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => SafeArea(
           child: ConstrainedBox(
             constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(ctx).size.height * 0.75),
-            child: ListView(
-              shrinkWrap: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                for (final j in store.jokes)
-                  CheckboxListTile(
-                    value: chosen.contains(j.id),
-                    title: Text(j.text,
-                        maxLines: 2, overflow: TextOverflow.ellipsis),
-                    subtitle: Text('~${j.estSeconds}s'),
-                    onChanged: (on) => setSheet(() {
-                      on == true ? chosen.add(j.id) : chosen.remove(j.id);
-                    }),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final j in store.jokes)
+                        CheckboxListTile(
+                          value: chosen.contains(j.id),
+                          title: Text(j.text,
+                              maxLines: 2, overflow: TextOverflow.ellipsis),
+                          subtitle: Text('~${j.estSeconds}s'),
+                          onChanged: (on) => setSheet(() {
+                            on == true ? chosen.add(j.id) : chosen.remove(j.id);
+                          }),
+                        ),
+                    ],
                   ),
+                ),
+                // Stays put under the list, however long it is.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52)),
+                    onPressed: () => Navigator.pop(ctx),
+                    child:
+                        Text(L.t('add'), style: const TextStyle(fontSize: 17)),
+                  ),
+                ),
               ],
             ),
           ),
@@ -91,11 +162,8 @@ class _ShowScreenState extends State<ShowScreen> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        _commitFields();
-        Navigator.of(context).pop();
+        if (didPop) _commitFields();
       },
       child: ListenableBuilder(
         listenable: store,
@@ -118,28 +186,79 @@ class _ShowScreenState extends State<ShowScreen> {
                 IconButton(
                   icon: const Icon(Icons.delete_outline),
                   tooltip: L.t('delete'),
-                  onPressed: () {
+                  onPressed: () async {
+                    final ok = await confirmDelete(context, L.t('deleteShowQ'));
+                    if (!ok || !context.mounted) return;
                     store.deleteShow(show.id);
                     Navigator.of(context).pop();
                   },
                 ),
               ],
             ),
-            floatingActionButton: FloatingActionButton.extended(
-              icon: const Icon(Icons.play_arrow),
-              label: Text(L.t('stage')),
-              onPressed: jokes.isEmpty
-                  ? null
-                  : () {
-                      _commitFields();
-                      Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => StageScreen(
-                              jokes: jokes,
-                              targetMinutes: show.targetMinutes)));
-                    },
+            // Side by side in one bar, so neither can cover the other.
+            bottomNavigationBar: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52)),
+                        icon: const Icon(Icons.add),
+                        label: Text(L.t('addJokes')),
+                        onPressed: _pickJokes,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52)),
+                        icon: const Icon(Icons.play_arrow),
+                        label: Text(L.t('stage')),
+                        onPressed: jokes.isEmpty
+                            ? null
+                            : () {
+                                _commitFields();
+                                Navigator.of(context).push(MaterialPageRoute(
+                                    builder: (_) => Theme(
+                                        data: AppTheme.dark,
+                                        child: StageScreen(
+                                            jokes: jokes,
+                                            targetMinutes:
+                                                show.targetMinutes))));
+                              },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
             body: Column(
               children: [
+                Card12(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: ListTile(
+                          leading: const Icon(CupertinoIcons.calendar),
+                          title: Text(show.date == null
+                              ? L.t('noDate')
+                              : formatDate(show.date!)),
+                          onTap: _pickDate,
+                        ),
+                      ),
+                      if (show.date != null)
+                        TextButton(
+                          onPressed: _pickTime,
+                          child: Text(formatTime(show.date!),
+                              style: const TextStyle(fontSize: 17)),
+                        ),
+                      const SizedBox(width: 8),
+                    ],
+                  ),
+                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Row(
@@ -175,14 +294,13 @@ class _ShowScreenState extends State<ShowScreen> {
                     children: [
                       LinearProgressIndicator(value: progress, minHeight: 8),
                       const SizedBox(height: 6),
-                      Text(
-                          '${L.t('ofMin', {
-                                'a': '$totalMin',
-                                'b': '${show.targetMinutes}'
-                              })}  ·  ${L.t('ready_count', {
-                                'a': '$readyCount',
-                                'b': '${jokes.length}'
-                              })}'),
+                      Text('${L.t('ofMin', {
+                            'a': '$totalMin',
+                            'b': '${show.targetMinutes}'
+                          })}  ·  ${L.t('ready_count', {
+                            'a': '$readyCount',
+                            'b': '${jokes.length}'
+                          })}'),
                     ],
                   ),
                 ),
@@ -190,7 +308,6 @@ class _ShowScreenState extends State<ShowScreen> {
                   child: jokes.isEmpty
                       ? Center(child: Text(L.t('emptyShow')))
                       : ReorderableListView.builder(
-                          padding: const EdgeInsets.only(bottom: 88),
                           itemCount: jokes.length,
                           onReorder: (from, to) {
                             if (to > from) to -= 1;
@@ -215,12 +332,6 @@ class _ShowScreenState extends State<ShowScreen> {
                           },
                         ),
                 ),
-                TextButton.icon(
-                  icon: const Icon(Icons.add),
-                  label: Text(L.t('addJokes')),
-                  onPressed: _pickJokes,
-                ),
-                const SizedBox(height: 72),
               ],
             ),
           );

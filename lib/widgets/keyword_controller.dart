@@ -79,7 +79,9 @@ class KeywordController extends TextEditingController {
     if (!sel.isValid) return;
     final a = sel.start, b = sel.end;
     ranges = ranges
-        .where((r) => a == b ? !(a >= r.start && a <= r.end) : (r.end <= a || r.start >= b))
+        .where((r) => a == b
+            ? !(a >= r.start && a <= r.end)
+            : (r.end <= a || r.start >= b))
         .toList();
     notifyListeners();
   }
@@ -107,11 +109,13 @@ class KeywordController extends TextEditingController {
 
     for (final m in markers) {
       if (m.start < pos || m.end > text.length) continue;
-      if (m.start > pos) spans.add(TextSpan(text: text.substring(pos, m.start)));
+      if (m.start > pos)
+        spans.add(TextSpan(text: text.substring(pos, m.start)));
       if (m.kind == _MarkerKind.keyword) {
         spans.add(TextSpan(
           text: text.substring(m.start, m.end),
-          style: TextStyle(backgroundColor: highlight, fontWeight: FontWeight.bold),
+          style: TextStyle(
+              backgroundColor: highlight, fontWeight: FontWeight.bold),
         ));
       } else {
         final label = text.substring(m.start + 1, m.end - 1);
@@ -121,7 +125,7 @@ class KeywordController extends TextEditingController {
               ? text.substring(m.start, m.end)
               : '$emoji ${text.substring(m.start, m.end)}',
           style: const TextStyle(
-            color: Color(0xFF8AB4F8),
+            color: Color(0xFF3A78D8),
             fontStyle: FontStyle.italic,
             fontWeight: FontWeight.w600,
           ),

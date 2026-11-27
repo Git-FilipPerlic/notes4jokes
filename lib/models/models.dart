@@ -24,6 +24,8 @@ class Tag {
 }
 
 /// A recorded take of a joke: a local audio file plus when it was made.
+/// Recording was removed from the app; the entries are still loaded and saved
+/// so that takes made earlier are not dropped from the stored data.
 class Recording {
   final String id;
   final String path;
@@ -47,18 +49,23 @@ class Recording {
   factory Recording.fromJson(Map<String, dynamic> j) => Recording(
         id: j['id'] as String,
         path: j['path'] as String,
-        created:
-            DateTime.tryParse((j['created'] as String?) ?? '') ?? DateTime.now(),
+        created: DateTime.tryParse((j['created'] as String?) ?? '') ??
+            DateTime.now(),
         durationMs: (j['duration'] as int?) ?? 0,
       );
 }
 
-/// A theme folder, e.g. "Social", "Personal". Unlike tags (many per joke),
-/// a joke lives in at most one category.
+/// The broad subject of a joke, e.g. "Personal", "Society". Unlike tags (many
+/// per joke), a joke has at most one category.
 class JokeCategory {
   final String id;
   String name;
   JokeCategory({required this.id, required this.name});
+
+  static const presetPrefix = 'preset-';
+
+  /// Predefined categories are shown translated and can't be deleted.
+  bool get isPreset => id.startsWith(presetPrefix);
 
   Map<String, dynamic> toJson() => {'id': id, 'name': name};
   factory JokeCategory.fromJson(Map<String, dynamic> j) =>
@@ -163,12 +170,14 @@ class Show {
   String name;
   int targetMinutes;
   List<String> jokeIds;
+  DateTime? date; // when the event is; null on old entries
 
   Show({
     required this.id,
     required this.name,
     this.targetMinutes = 60,
     List<String>? jokeIds,
+    this.date,
   }) : jokeIds = jokeIds ?? [];
 
   Map<String, dynamic> toJson() => {
@@ -176,12 +185,14 @@ class Show {
         'name': name,
         'target': targetMinutes,
         'jokes': jokeIds,
+        'date': date?.toIso8601String(),
       };
 
   factory Show.fromJson(Map<String, dynamic> j) => Show(
         id: j['id'] as String,
         name: j['name'] as String,
         targetMinutes: (j['target'] as int?) ?? 60,
+        date: DateTime.tryParse((j['date'] as String?) ?? ''),
         jokeIds: ((j['jokes'] as List?) ?? []).map((e) => e as String).toList(),
       );
 }

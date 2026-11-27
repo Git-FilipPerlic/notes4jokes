@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/strings.dart';
@@ -12,6 +13,25 @@ import '../services/tag_similarity.dart';
 /// without touching the screens (they only use this API).
 class AppStore extends ChangeNotifier {
   static const _key = 'notes4jokes.v1';
+
+  /// The freewrite page has its own entry, so nothing that happens to the rest
+  /// of the data can take it along.
+  static const _scratchKey = 'notes4jokes.scratchpad';
+
+  static const presetCategories = [
+    'personal',
+    'society',
+    'dark',
+    'relationships',
+    'abstract',
+    'family',
+    'work',
+    'politics',
+    'everyday',
+    'travel',
+    'health',
+    'money',
+  ];
 
   final List<Joke> jokes = [];
   final List<Tag> tags = [];
@@ -25,8 +45,11 @@ class AppStore extends ChangeNotifier {
   int _pomodoroCyclesBeforeLong = 4;
   String _scratchpad = '';
   double _followAlongFontSize = 32;
+  ThemeMode _themeMode = ThemeMode.light;
+  bool _hasPresets = false;
 
   String get lang => _lang;
+  ThemeMode get themeMode => _themeMode;
   String get scratchpad => _scratchpad;
   double get followAlongFontSize => _followAlongFontSize;
   int get vibrateBeforeEndSec => _vibrateBeforeEndSec;
@@ -38,10 +61,12 @@ class AppStore extends ChangeNotifier {
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_key);
+    var readable = true;
     if (raw != null) {
       try {
         final m = jsonDecode(raw) as Map<String, dynamic>;
         _lang = (m['lang'] as String?) ?? 'sr';
+        _hasPresets = (m['hasPresets'] as bool?) ?? false;
         _vibrateBeforeEndSec = (m['vibrateBeforeEndSec'] as int?) ?? 120;
         _pomodoroWorkMin = (m['pomodoroWorkMin'] as int?) ?? 25;
         _pomodoroShortBreakMin = (m['pomodoroShortBreakMin'] as int?) ?? 5;
@@ -51,6 +76,8 @@ class AppStore extends ChangeNotifier {
         _scratchpad = (m['scratchpad'] as String?) ?? '';
         _followAlongFontSize =
             (m['followAlongFontSize'] as num?)?.toDouble() ?? 32;
+        _themeMode =
+            ThemeMode.values.asNameMap()[m['themeMode']] ?? ThemeMode.light;
         jokes
           ..clear()
           ..addAll(((m['jokes'] as List?) ?? [])
@@ -68,11 +95,36 @@ class AppStore extends ChangeNotifier {
           ..addAll(((m['shows'] as List?) ?? [])
               .map((e) => Show.fromJson(Map<String, dynamic>.from(e))));
       } catch (_) {
-        // Corrupt data: start empty rather than crash.
+        // Corrupt data: start empty rather than crash, and don't write over it.
+        readable = false;
+        // The next save replaces the main entry; keep what was there.
+        await prefs.setString('$_key.unreadable', raw);
       }
     }
+    final page = prefs.getString(_scratchKey);
+    if (page != null) {
+      _scratchpad = _decodePage(page);
+    } else if (_scratchpad.isNotEmpty) {
+      await prefs.setString(_scratchKey, jsonEncode(_scratchpad));
+    }
     L.lang = _lang;
+    if (readable && !_hasPresets) {
+      _addPresetCategories();
+      await _save();
+    }
     notifyListeners();
+  }
+
+  /// The page is stored JSON-encoded: Android's preferences file adds spaces to
+  /// a raw string that ends with a line break. Plain text is still accepted.
+  static String _decodePage(String stored) {
+    try {
+      final decoded = jsonDecode(stored);
+      if (decoded is String) return decoded;
+    } on FormatException {
+      // Not encoded.
+    }
+    return stored;
   }
 
   Future<void> _save() async {
@@ -81,6 +133,8 @@ class AppStore extends ChangeNotifier {
       _key,
       jsonEncode({
         'lang': _lang,
+        'hasPresets': _hasPresets,
+        'themeMode': _themeMode.name,
         'vibrateBeforeEndSec': _vibrateBeforeEndSec,
         'pomodoroWorkMin': _pomodoroWorkMin,
         'pomodoroShortBreakMin': _pomodoroShortBreakMin,
@@ -94,6 +148,45 @@ class AppStore extends ChangeNotifier {
         'shows': shows.map((e) => e.toJson()).toList(),
       }),
     );
+  }
+
+  /// Runs once. Categories made before the predefined set existed become tags
+  /// (or the matching predefined category, if the name is the same).
+  void _addPresetCategories() {
+    final old = [...categories];
+    categories
+      ..clear()
+      ..addAll([
+        for (final key in presetCategories)
+          JokeCategory(
+              id: '${JokeCategory.presetPrefix}$key',
+              name: L.t('${JokeCategory.presetPrefix}$key')),
+      ]);
+    for (final c in old) {
+      final name = c.name.trim().toLowerCase();
+      final preset = categories
+          .where((p) =>
+              L.languages.keys.any((l) => L.tIn(l, p.id).toLowerCase() == name))
+          .firstOrNull;
+      var tag = tagByName(c.name);
+      for (final j in jokes.where((j) => j.categoryId == c.id)) {
+        if (preset != null) {
+          j.categoryId = preset.id;
+          continue;
+        }
+        if (tag == null) {
+          tag = Tag(id: newId(), name: c.name.trim());
+          tags.add(tag);
+        }
+        j.tagIds.add(tag.id);
+        j.categoryId = null;
+      }
+      // A category with no jokes is still kept as a tag.
+      if (preset == null && tag == null) {
+        tags.add(Tag(id: newId(), name: c.name.trim()));
+      }
+    }
+    _hasPresets = true;
   }
 
   void _changed() {
@@ -118,6 +211,11 @@ class AppStore extends ChangeNotifier {
   }
 
   // ---- settings ----
+  void setThemeMode(ThemeMode mode) {
+    _themeMode = mode;
+    _changed();
+  }
+
   void setVibrateBeforeEndSec(int seconds) {
     _vibrateBeforeEndSec = seconds;
     _changed();
@@ -139,8 +237,10 @@ class AppStore extends ChangeNotifier {
   /// No notifyListeners: nothing else needs to react live to every keystroke,
   /// and the whole MaterialApp is wrapped in a ListenableBuilder on [store].
   void setScratchpad(String text) {
+    if (text == _scratchpad) return;
     _scratchpad = text;
-    _save();
+    SharedPreferences.getInstance()
+        .then((prefs) => prefs.setString(_scratchKey, jsonEncode(text)));
   }
 
   void setFollowAlongFontSize(double size) {
@@ -239,10 +339,12 @@ class AppStore extends ChangeNotifier {
     return null;
   }
 
+  String categoryLabel(JokeCategory c) => c.isPreset ? L.t(c.id) : c.name;
+
   JokeCategory createCategory(String name) {
     final n = name.trim();
     for (final c in categories) {
-      if (c.name.toLowerCase() == n.toLowerCase()) return c;
+      if (categoryLabel(c).toLowerCase() == n.toLowerCase()) return c;
     }
     final category = JokeCategory(id: newId(), name: n);
     categories.add(category);

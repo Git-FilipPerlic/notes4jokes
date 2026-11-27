@@ -33,6 +33,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // `--android-project-arg demo=true` builds a second app beside the real
+            // one, for demos, so the real notes are never touched.
+            if (project.hasProperty("demo")) applicationIdSuffix = ".demo"
+        }
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.

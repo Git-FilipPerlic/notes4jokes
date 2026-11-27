@@ -9,27 +9,74 @@ don't build large unrequested features either.
 
 ## Current status (most recent session)
 
+- **2026-11-27: simplified, iOS-like redesign** (the user wants to finish the
+  app and found the feature count hard to focus on). Core = writing jokes,
+  tags, one-tap freewrite. Home is just search, tag filter, list, and two
+  bottom buttons. Shows, Pomodoro and Settings sit under the "..." menu;
+  rating/status under the editor's "i"; follow-along/delete under
+  its "..."; keyword marking is in the text selection menu. Category UI was
+  removed (data and store API kept, search still matches category names). The
+  lined-paper look was removed. Awaiting the user's feedback from the phone.
+- Home title is "notes4jokes". The "Shows" list became a **calendar of
+  events** (`shows_screen.dart`, `widgets/month_calendar.dart`): `Show.date`
+  was added, and each event still holds its set list for Stage mode.
+- Categories are back as the broad subject (one per joke): predefined set in
+  `AppStore.presetCategories` (translated via `preset-*` strings), custom ones
+  only through Settings > Categories so they aren't confused with tags (shown
+  with `#`). Picked from the editor's bottom bar or "To category" in the text
+  selection menu; home has one dropdown button to filter. Old user categories
+  were migrated to tags once (`hasPresets` flag).
+- **Freewrite and Pomodoro are one screen** (the user didn't want two titles
+  over one file). A timer icon (the user disliked a tomato emoji)
+  shows the timer bar; there is no Pomodoro menu
+  item. The timer is app-wide (`services/pomodoro.dart`) and rings with two
+  generated chimes (`assets/sounds/`) on the alarm stream, plus vibration. No
+  system notification, so background ringing isn't guaranteed. The
+  back-to-work alarm loops until a writing field is tapped or typed in (or a
+  timer button is used); the work period counts from that moment. The freewrite
+  text has its own prefs key and must never be cleared by app code.
+- **Export** (home "..." menu, `services/export.dart`): one readable .txt of
+  the freewrite page, jokes and calendar via the share sheet. There is no
+  import.
+- Logo and launcher icon come from the user's art in `image/` (low
+  resolution); generated copies are in `assets/images/` and the Android/iOS
+  icon folders. In-app guide: `l10n/help.dart` (Settings > "*"), keep it in
+  step with behaviour. The user wants to later screen-record a demo walking
+  through every feature.
+- Demo videos (4 clips) were recorded on 2026-11-27 into
+  `D:\All Work
+otes4jokes-demo` with a separate demo app
+  (`flutter build apk --debug --android-project-arg demo=true`, id suffix
+  `.demo`) so real notes aren't touched. Tell the user not to use the phone
+  while a script drives it.
+- **Audio recording was removed** at the user's request (UI, packages, mic
+  permission). `Recording` stays in the model and the old audio files stay on
+  the phone, so nothing is lost if it comes back. Laugh detection and the
+  "Live" tab ideas below are dropped along with it.
 - v0.1 core (Jokes, Tags, Shows, Stage mode, Languages) — built, tested, works.
-- Theme: everything seeded from a bordo (`#7A1631`) color, but **surfaces are
-  overridden to neutral dark gray** (`main.dart`, `ColorScheme.fromSeed(...).copyWith(surface: ...)`).
-  Do NOT let bordo (or any single seed hue) drive `surface`/`surfaceContainer*`
-  again — an earlier attempt made the whole dark theme read as tiring
-  purple-brown. Bordo should only show up on accents (AppBar, buttons, chips).
+- Theme (`lib/theme.dart`): flat iOS-like, **light by default**, dark and
+  "match phone" in Settings. Surfaces are neutral; never let the bordo seed
+  tint `surface`/`surfaceContainer*` (it read as tiring purple-brown). Bordo
+  only on accents. Stage mode and Follow-along are always dark.
 - Stage directions (`[smiles]` style bracket tags + emoji), Stage mode timer,
   and Stage mode vibration setting — built and working.
-- Pomodoro + endless autosaving scratchpad — built and working.
 - Categories (theme folders alongside tags) — built and working.
 - Follow-along (teleprompter read-through) — built and working.
-- Recorder (record/play/delete audio takes per joke, in the joke editor's
-  "Snimci" section) — **just implemented this session, not yet confirmed
-  working on the phone.** Next step when resuming: get the user to actually
-  record + play back a take and confirm, then fix whatever's wrong.
 - Git repo initialized locally (`master` branch). No remote configured yet —
   `gh` CLI isn't installed/authenticated on the dev machine. If the user wants
   this pushed to GitHub, either install+auth `gh` or ask them for a remote
   URL to `git remote add origin <url>` and push.
 
 ## Environment gotchas (don't rediscover these)
+
+- **Debug signing keys differ between machines.** Installing over a build from
+  another machine fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`; uninstalling
+  wipes the user's jokes. Never uninstall without asking. Back up first with
+  `adb exec-out run-as com.example.notes4jokes tar -cf - shared_prefs app_flutter`,
+  restore with `adb exec-in run-as ... tar -xf -` (skip
+  `app_flutter/flutter_assets`) before the first launch, and compare checksums.
+  Done once on 2026-11-27 (backup in `D:\All Work\notes4jokes-backup-2026-11-27`).
+- `adb` is not on PATH: `D:\Android\Sdk\platform-tools\adb.exe` on this machine.
 
 - **Dev machine is Windows**, project lives on the `D:` drive, but the Gradle
   and pub caches are on `C:`. Kotlin's incremental compiler crashes trying to
@@ -45,12 +92,6 @@ don't build large unrequested features either.
 - The `vibration` package: pin to `^3.2.1`+ (the `2.x` line hardcodes
   `compileSdkVersion 33` in its own Android build.gradle and won't compile
   against a newer app compileSdk).
-- The `record` package: pin to `^6.0.0`+. A `^5.1.2` resolution pulled in a
-  `record_linux` version that doesn't implement the abstract methods on the
-  `record_platform_interface` version pub picked alongside it (compile error
-  about `startStream`/`hasPermission`) — this only surfaces at Dart kernel
-  compile time, even though the target is Android, because the whole plugin
-  federation gets analyzed.
 - `HapticFeedback.vibrate()` (from `flutter/services.dart`) is too subtle to
   feel reliably (it's a UI "click", not a real buzz) — real vibration goes
   through `lib/services/buzz.dart`, which uses the `vibration` package's
@@ -74,17 +115,10 @@ don't build large unrequested features either.
 
 In the order the user cared about them:
 
-1. **Confirm Recorder works** on the phone (record → stop → play → delete).
-   Fix anything broken.
-2. **Thesaurus/synonyms** — blocked on a data-source decision (offline word
+1. **Thesaurus/synonyms** — blocked on a data-source decision (offline word
    list vs. online API like Datamuse, English-only). Ask the user again if
    it comes up.
-3. **Live section** — a possible future home screen tab bundling Recorder +
-   stored recordings + a joke preview (Follow-along). Not committed to; the
-   user deferred it in favor of building Recorder into the existing joke
-   editor first. Revisit only if asked.
-4. **Laugh detection / waveform** — builds on top of Recorder, not started.
-5. Lower priority, not started: writing reminders, EN/RU translator,
+2. Lower priority, not started: writing reminders, EN/RU translator,
    text-to-voice, quotes module.
 
 ## Conventions established in this codebase

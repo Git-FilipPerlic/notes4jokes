@@ -1,12 +1,19 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../data/store.dart';
 import '../l10n/strings.dart';
 import '../models/models.dart';
+import '../services/export.dart';
+import '../widgets/category_sheet.dart';
+import '../widgets/ios.dart';
+import 'freewrite_screen.dart';
 import 'joke_editor_screen.dart';
-import 'pomodoro_screen.dart';
-import 'show_screen.dart';
+import 'settings_screen.dart';
+import 'shows_screen.dart';
 
+/// The whole app starts here: search, tag filter, the list, and two buttons
+/// at the bottom (freewrite and new joke). Everything else is under "...".
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -15,286 +22,349 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _tab = 0;
-  String _query = '';
-  String? _categoryFilter; // null = all categories
+  final _search = TextEditingController();
+  String? _tagFilter; // null = all
+  String? _categoryFilter; // null = all
 
-  Future<void> _addCategory() async {
-    final ctrl = TextEditingController();
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(L.t('newCategory')),
-        content: TextField(controller: ctrl, autofocus: true),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: Text(L.t('no'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-              child: Text(L.t('save'))),
-        ],
-      ),
-    );
-    if (name != null && name.isNotEmpty) {
-      final c = store.createCategory(name);
-      setState(() => _categoryFilter = c.id);
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _open(Widget screen) => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => screen));
+
+  Future<void> _export() async {
+    try {
+      await shareExport(store);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(L.t('exportFailed'))));
     }
   }
 
-  Future<void> _mergeSimilarTags() async {
-    var found = false;
-    // Re-scan after each merge, since merging changes the pairs.
-    while (mounted) {
-      final pairs = store.similarPairs();
-      if (pairs.isEmpty) break;
-      found = true;
-      final a = pairs.first[0];
-      final b = pairs.first[1];
-      final merge = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          content: Text(L.t('mergeQ', {'a': a.name, 'b': b.name})),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text(L.t('no'))),
-            FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text(L.t('yes'))),
-          ],
-        ),
-      );
-      if (merge == true) {
-        store.mergeTags(a, b);
-      } else {
-        break; // don't nag: stop at the first "no"
-      }
+  bool _matches(Joke j, String? tag, String? categoryId) {
+    if (tag != null && !j.tagIds.contains(tag)) return false;
+    if (categoryId != null && j.categoryId != categoryId) return false;
+    final q = _search.text.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    if (j.text.toLowerCase().contains(q)) return true;
+    final category =
+        j.categoryId == null ? null : store.categoryById(j.categoryId!);
+    if (category != null &&
+        store.categoryLabel(category).toLowerCase().contains(q)) {
+      return true;
     }
-    if (!found && mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(L.t('noSimilar'))));
-    }
+    return j.tagIds
+        .any((id) => (store.tagById(id)?.name.toLowerCase() ?? '').contains(q));
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: store,
-      builder: (context, _) => Scaffold(
-        appBar: AppBar(
-          title: _tab == 0
-              ? TextField(
-                  decoration: InputDecoration(
-                    hintText: L.t('search'),
-                    prefixIcon: const Icon(Icons.search),
-                    border: InputBorder.none,
+      builder: (context, _) {
+        final scheme = Theme.of(context).colorScheme;
+        final usedTags = store.tags
+            .where((t) => store.jokes.any((j) => j.tagIds.contains(t.id)))
+            .toList();
+        // A filtered tag can disappear (merged, or its last joke deleted).
+        final tag = usedTags.any((t) => t.id == _tagFilter) ? _tagFilter : null;
+        final usedCategories = store.categories
+            .where((c) => store.jokes.any((j) => j.categoryId == c.id))
+            .toList();
+        final category =
+            usedCategories.where((c) => c.id == _categoryFilter).firstOrNull;
+        final list = store.jokes
+            .where((j) => _matches(j, tag, category?.id))
+            .toList()
+          ..sort((a, b) => b.updated.compareTo(a.updated));
+
+        return Scaffold(
+          body: SafeArea(
+            bottom: false,
+            child: CustomScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              slivers: [
+                SliverToBoxAdapter(child: _header()),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                    child: CupertinoSearchTextField(
+                      controller: _search,
+                      placeholder: L.t('search'),
+                      style: TextStyle(color: scheme.onSurface),
+                      backgroundColor: scheme.surfaceContainerHighest,
+                      onChanged: (_) => setState(() {}),
+                      onSuffixTap: () => setState(_search.clear),
+                    ),
                   ),
-                  onChanged: (v) => setState(() => _query = v.trim()),
-                )
-              : Text(L.t('shows')),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.timer_outlined),
-              tooltip: L.t('pomodoro'),
-              onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const PomodoroScreen())),
-            ),
-            PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert),
-              onSelected: (v) {
-                if (v == 'merge') {
-                  _mergeSimilarTags();
-                } else {
-                  store.setLang(v);
-                }
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                    value: 'merge', child: Text(L.t('mergeTags'))),
-                const PopupMenuDivider(),
-                for (final e in L.languages.entries)
-                  CheckedPopupMenuItem(
-                    value: e.key,
-                    checked: store.lang == e.key,
-                    child: Text(e.value),
+                ),
+                if (usedTags.isNotEmpty || usedCategories.isNotEmpty)
+                  SliverToBoxAdapter(
+                      child:
+                          _filterRow(usedCategories, category, usedTags, tag)),
+                if (list.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: Text(
+                        L.t(store.jokes.isEmpty ? 'empty' : 'noResults'),
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 16),
+                    sliver: SliverList.builder(
+                      itemCount: list.length,
+                      itemBuilder: (_, i) =>
+                          _row(list[i], i == 0, i == list.length - 1),
+                    ),
                   ),
               ],
             ),
-          ],
-        ),
-        body: _tab == 0 ? _jokesList() : _showsList(),
-        floatingActionButton: FloatingActionButton(
-          onPressed: () {
-            if (_tab == 0) {
-              Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => const JokeEditorScreen()));
-            } else {
-              final show =
-                  Show(id: AppStore.newId(), name: L.t('newShow'));
-              store.upsertShow(show);
-              Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => ShowScreen(showId: show.id)));
-            }
-          },
-          child: const Icon(Icons.add),
-        ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _tab,
-          onDestinationSelected: (i) => setState(() => _tab = i),
-          destinations: [
-            NavigationDestination(
-                icon: const Icon(Icons.edit_note), label: L.t('jokes')),
-            NavigationDestination(
-                icon: const Icon(Icons.theater_comedy), label: L.t('shows')),
-          ],
-        ),
-      ),
+          ),
+          bottomNavigationBar: _bottomBar(),
+        );
+      },
     );
   }
 
-  bool _matches(Joke j) {
-    if (_categoryFilter != null && j.categoryId != _categoryFilter) {
-      return false;
-    }
-    if (_query.isEmpty) return true;
-    final q = _query.toLowerCase();
-    if (j.text.toLowerCase().contains(q)) return true;
-    return j.tagIds.any(
-        (id) => (store.tagById(id)?.name.toLowerCase() ?? '').contains(q));
-  }
-
-  Widget _categoryFilterRow() {
-    return SizedBox(
-      height: 44,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+  Widget _header() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 8, 4),
+      child: Row(
         children: [
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: ChoiceChip(
-              label: Text(L.t('allCategories')),
-              selected: _categoryFilter == null,
-              onSelected: (_) => setState(() => _categoryFilter = null),
-            ),
-          ),
-          for (final c in store.categories)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: GestureDetector(
-                onLongPress: () async {
-                  final ok = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      content: Text(L.t('deleteCategoryQ', {'a': c.name})),
-                      actions: [
-                        TextButton(
-                            onPressed: () => Navigator.pop(ctx, false),
-                            child: Text(L.t('no'))),
-                        FilledButton(
-                            onPressed: () => Navigator.pop(ctx, true),
-                            child: Text(L.t('delete'))),
-                      ],
-                    ),
-                  );
-                  if (ok == true) {
-                    if (_categoryFilter == c.id) {
-                      setState(() => _categoryFilter = null);
-                    }
-                    store.deleteCategory(c.id);
-                  }
-                },
-                child: ChoiceChip(
-                  label: Text(c.name),
-                  selected: _categoryFilter == c.id,
-                  onSelected: (_) => setState(() => _categoryFilter = c.id),
-                ),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Image.asset(
+                Theme.of(context).brightness == Brightness.dark
+                    ? 'assets/images/header_dark.png'
+                    : 'assets/images/header.png',
+                height: 44,
+                filterQuality: FilterQuality.medium,
+                semanticLabel: 'notes4jokes',
               ),
             ),
-          ActionChip(
-            avatar: const Icon(Icons.add, size: 18),
-            label: Text(L.t('newCategory')),
-            onPressed: _addCategory,
+          ),
+          PopupMenuButton<VoidCallback>(
+            tooltip: L.t('more'),
+            icon: Icon(CupertinoIcons.ellipsis_circle,
+                color: Theme.of(context).colorScheme.primary),
+            position: PopupMenuPosition.under,
+            onSelected: (action) => action(),
+            itemBuilder: (_) => [
+              _menuItem(CupertinoIcons.calendar, 'calendar',
+                  () => _open(const ShowsScreen())),
+              _menuItem(CupertinoIcons.share, 'export', _export),
+              _menuItem(CupertinoIcons.gear, 'settings',
+                  () => _open(const SettingsScreen())),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _jokesList() {
-    final list = store.jokes.where(_matches).toList();
-    return Column(
-      children: [
-        _categoryFilterRow(),
-        Expanded(
-          child: list.isEmpty
-              ? Center(child: Text(L.t('empty')))
-              : ListView.separated(
-                  padding: const EdgeInsets.only(bottom: 88),
-                  itemCount: list.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (context, i) {
-                    final j = list[i];
-                    final tagNames = j.tagIds
-                        .map((id) => store.tagById(id)?.name)
-                        .whereType<String>()
-                        .join(' · ');
-                    final categoryName =
-                        j.categoryId == null ? null : store.categoryById(j.categoryId!)?.name;
-                    return ListTile(
-                      title: Text(j.text,
-                          maxLines: 2, overflow: TextOverflow.ellipsis),
-                      subtitle: Row(
-                        children: [
-                          for (var s = 1; s <= 5; s++)
-                            Icon(s <= j.rating ? Icons.star : Icons.star_border,
-                                size: 14, color: Colors.amber),
-                          const SizedBox(width: 8),
-                          Text(L.t(j.status.name)),
-                          if (categoryName != null) ...[
-                            const SizedBox(width: 8),
-                            Icon(Icons.folder_outlined,
-                                size: 14,
-                                color: Theme.of(context).colorScheme.primary),
-                            Text(categoryName),
-                          ],
-                          if (tagNames.isNotEmpty) ...[
-                            const SizedBox(width: 8),
-                            Flexible(
-                                child: Text(tagNames,
-                                    overflow: TextOverflow.ellipsis)),
-                          ],
-                        ],
-                      ),
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => JokeEditorScreen(joke: j))),
-                    );
-                  },
-                ),
-        ),
-      ],
+  PopupMenuItem<VoidCallback> _menuItem(
+      IconData icon, String key, VoidCallback action) {
+    return PopupMenuItem(
+      value: action,
+      child: Row(
+        children: [
+          Icon(icon, size: 20),
+          const SizedBox(width: 12),
+          Text(L.t(key)),
+        ],
+      ),
     );
   }
 
-  Widget _showsList() {
-    if (store.shows.isEmpty) return Center(child: Text(L.t('noShows')));
-    return ListView.separated(
-      padding: const EdgeInsets.only(bottom: 88),
-      itemCount: store.shows.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
-      itemBuilder: (context, i) {
-        final s = store.shows[i];
-        final total = store.jokesOfShow(s).fold<int>(
-            0, (sum, j) => sum + j.estSeconds);
-        final minutes = (total / 60).round();
-        return ListTile(
-          title: Text(s.name),
-          subtitle: Text(L.t('ofMin',
-              {'a': '$minutes', 'b': '${s.targetMinutes}'})),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => ShowScreen(showId: s.id))),
+  /// One line: a single category button, then the tags.
+  Widget _filterRow(List<JokeCategory> categories, JokeCategory? category,
+      List<Tag> tags, String? selected) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget chip(String label, String? id) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: ChoiceChip(
+            label: Text(label),
+            selected: selected == id,
+            onSelected: (_) => setState(() => _tagFilter = id),
+          ),
         );
-      },
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+      child: Row(
+        children: [
+          if (categories.isNotEmpty)
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+              ),
+              icon: Icon(
+                  category == null
+                      ? CupertinoIcons.folder
+                      : CupertinoIcons.folder_fill,
+                  size: 18),
+              label: Text(
+                  '${category == null ? L.t('categories') : store.categoryLabel(category)} \u25BE'),
+              onPressed: () async {
+                final id = await showCategorySheet(context,
+                    categories: categories,
+                    selected: category?.id,
+                    noneLabel: L.t('allCats'));
+                if (id == null || !mounted) return;
+                setState(() => _categoryFilter = id.isEmpty ? null : id);
+              },
+            ),
+          if (categories.isNotEmpty && tags.isNotEmpty)
+            SizedBox(
+                height: 24,
+                child: VerticalDivider(width: 20, color: scheme.outline)),
+          if (tags.isNotEmpty) chip(L.t('allCategories'), null),
+          for (final t in tags) chip('#${t.name}', t.id),
+        ],
+      ),
+    );
+  }
+
+  /// One row of the grouped list; first and last rows round the card corners.
+  Widget _row(Joke j, bool first, bool last) {
+    final scheme = Theme.of(context).colorScheme;
+    final lines = j.text.trim().split('\n');
+    final title = lines.first;
+    final rest = lines.skip(1).join(' ').trim();
+    final tags = j.tagIds
+        .map((id) => store.tagById(id)?.name)
+        .whereType<String>()
+        .map((n) => '#$n')
+        .join(' ');
+    final small = TextStyle(fontSize: 14, color: scheme.onSurfaceVariant);
+    final category =
+        j.categoryId == null ? null : store.categoryById(j.categoryId!);
+    const radius = Radius.circular(12);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Material(
+        color: scheme.surfaceContainer,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.vertical(
+          top: first ? radius : Radius.zero,
+          bottom: last ? radius : Radius.zero,
+        ),
+        child: InkWell(
+          onTap: () => _open(JokeEditorScreen(joke: j)),
+          onLongPress: () async {
+            if (await confirmDelete(context, L.t('deleteJokeQ'))) {
+              store.deleteJoke(j.id);
+            }
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        maxLines: rest.isEmpty ? 2 : 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.w600)),
+                    if (rest.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(rest,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: small),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text.rich(
+                        TextSpan(children: [
+                          if (category != null)
+                            TextSpan(
+                              text: '${store.categoryLabel(category)}   ',
+                              style: TextStyle(
+                                  color: scheme.primary,
+                                  fontWeight: FontWeight.w600),
+                            ),
+                          TextSpan(
+                              text: [
+                            _date(j.updated),
+                            if (tags.isNotEmpty) tags
+                          ].join('   ')),
+                        ]),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: small.copyWith(fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (!last) const Divider(indent: 16),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _date(DateTime d) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    final now = DateTime.now();
+    if (d.year == now.year && d.month == now.month && d.day == now.day) {
+      return '${two(d.hour)}:${two(d.minute)}';
+    }
+    final short = '${d.day}.${d.month}.';
+    return d.year == now.year ? short : '$short${d.year}.';
+  }
+
+  Widget _bottomBar() {
+    final scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  backgroundColor: scheme.surfaceContainer,
+                  foregroundColor: scheme.primary,
+                ),
+                icon: const Icon(CupertinoIcons.scribble),
+                // One line even with a large system font.
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(L.t('freewrite'),
+                      maxLines: 1, style: const TextStyle(fontSize: 17)),
+                ),
+                onPressed: () => _open(const FreewriteScreen()),
+              ),
+            ),
+            const SizedBox(width: 12),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(64, 52)),
+              onPressed: () => _open(const JokeEditorScreen()),
+              child: Icon(CupertinoIcons.square_pencil,
+                  semanticLabel: L.t('newJoke')),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
