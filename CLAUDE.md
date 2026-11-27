@@ -47,7 +47,7 @@ don't build large unrequested features either.
   `D:\All Work\notes4jokes-demo` with a separate demo app
   (`flutter build apk --debug --android-project-arg demo=true`, id suffix
   `.demo`) so real notes aren't touched. Tell the user not to use the phone
-  while a script drives it.
+  while a script drives it. A second, dark-theme take is in its `dark` subfolder.
 - **Arabic** (4th language, after the redesign commit): RTL comes from
   `flutter_localizations` + `L.localeOf` (Serbian must be `sr-Latn`). Writing
   direction follows the text itself (`services/text_tools.dart`, which also
