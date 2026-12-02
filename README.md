@@ -2,6 +2,15 @@
 
 Note-catching and stage app for comedians. Flutter, Serbian / English / Russian.
 
+## Download
+
+Grab the latest build from the [Releases page](https://github.com/Git-FilipPerlic/notes4jokes/releases/latest):
+
+- **Android:** `notes4jokes.apk` — open it on the phone and allow "install unknown apps".
+- **iPhone:** `notes4jokes-ios.ipa` — an iPhone can't open an .ipa directly (it is unsigned). Install it with [Sideloadly](https://sideloadly.io) on a PC/Mac using a free Apple ID; the app has to be re-signed every 7 days.
+
+Updating: install the new file over the old one. Use Export (home "..." menu) first if you want a backup of your jokes.
+
 ## Run it (first time)
 
 This folder has the Dart code only. Generate the platform folders once:

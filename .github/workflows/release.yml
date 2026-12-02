@@ -1,0 +1,85 @@
+name: Release (Android APK + iOS IPA)
+
+# Pokreće se kad se gurne tag v* (npr. v0.1.0) ili ručno iz Actions taba.
+# Rezultat: GitHub Release sa notes4jokes.apk i notes4jokes-ios.ipa.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (npr. v0.1.0)"
+        required: true
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.2
+          cache: true
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - run: cp build/app/outputs/flutter-apk/app-release.apk notes4jokes.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: notes4jokes.apk
+          if-no-files-found: error
+
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.2
+          cache: true
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign
+      - name: Package IPA
+        run: |
+          APP=build/ios/iphoneos/Runner.app
+          test -d "$APP" || { echo "Runner.app not found"; exit 1; }
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry notes4jokes-ios.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: notes4jokes-ios.ipa
+          if-no-files-found: error
+
+  release:
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: notes4jokes ${{ github.event.inputs.tag || github.ref_name }}
+          files: |
+            dist/notes4jokes.apk
+            dist/notes4jokes-ios.ipa
+          body: |
+            **Android:** preuzmi `notes4jokes.apk`, otvori na telefonu i dozvoli instalaciju iz nepoznatih izvora.
+
+            **iPhone:** preuzmi `notes4jokes-ios.ipa` i instaliraj preko [Sideloadly](https://sideloadly.io) (besplatan Apple ID je dovoljan; aplikacija važi 7 dana pa se ponovo potpiše).
