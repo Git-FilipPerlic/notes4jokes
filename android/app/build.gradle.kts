@@ -32,6 +32,19 @@ android {
         versionName = flutter.versionName
     }
 
+    // Permanent key for release builds (CI decodes it from a GitHub secret into
+    // KEYSTORE_PATH). Same key = new versions install over old ones. Without it
+    // (local builds) the debug key is used.
+    val ciKeystore = System.getenv("KEYSTORE_PATH")
+    if (ciKeystore != null) {
+        signingConfigs.create("permanent") {
+            storeFile = file(ciKeystore)
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         debug {
             // `--android-project-arg demo=true` builds a second app beside the real
@@ -41,7 +54,8 @@ android {
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("permanent")
+                ?: signingConfigs.getByName("debug")
         }
     }
 }
